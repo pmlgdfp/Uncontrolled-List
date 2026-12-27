@@ -218,7 +218,7 @@
         SortRows(r, n); return n;
     }
 
-    // ===================== v142: "Shortcut..." na barra de cima: abrir e fechar as janelas do LPFR Tools =====================
+    // ===================== v142: "Shortcut..." na barra de cima: abrir e fechar as janelas do LPPC Tools =====================
     static const char *ScName(int i) {
         static const char *const N[] = { "Departure List", "Uncontrolled List", "Traffic Management List", "Lost List", "Clock Window", "Extended Label", "Sensor Status", "Sector List", "ETWR List",
                                          "2nd Radar", "Message Window", "Active Positions", "METAR / TAF", "NOTAMs" };

@@ -72,9 +72,9 @@ static void NotSave() {
     ad("# "); ad(t); ad("\r\n"); for (int i = 0; i < g_nNot; i++) { const NotamRec &r = g_not[i]; const char *f[5] = { r.ap, r.id, r.fr, r.to, r.txt }; for (int j = 0; j < 5; j++) { if (j) b[n++] = '|'; ad(f[j]); } ad("\r\n"); } DWORD w = 0; WriteFile(h, b, n, &w, 0); CloseHandle(h); HeapFree(GetProcessHeap(), 0, b);
 }
 static bool NotLive(const NotamRec &r) { const int n = NotNow(), a = NotMin(r.fr), b = NotMin(r.to); return (!a || a <= n) && (!b || b > n); }
-static int NotTwy(char o[][8], int max) {                            // taxiways de Faro fechadas agora, por NOTAM ("TWY F CLSD DUE TO WIP"), por ordem alfabetica
+static int NotTwy(char o[][8], int max, const char *ap = g_apt) {                            // taxiways de Faro fechadas agora, por NOTAM ("TWY F CLSD DUE TO WIP"), por ordem alfabetica
     int n = 0; for (int i = 0; i < g_nNot; i++) {
-        const NotamRec &r = g_not[i]; if (!ieq(r.ap, g_apt) || !istarts(r.txt, "TWY ") || !NotLive(r)) continue; const char *p = r.txt + 4; char w[8]; int k = 0; while (*p && *p != ' ' && k < 7) w[k++] = upc(*p++); w[k] = 0; while (*p == ' ') p++; if (!k || k > 3 || (!istarts(p, "CLSD") && !istarts(p, "CLOSED"))) continue;
+        const NotamRec &r = g_not[i]; if (!ieq(r.ap, ap) || !istarts(r.txt, "TWY ") || !NotLive(r)) continue; const char *p = r.txt + 4; char w[8]; int k = 0; while (*p && *p != ' ' && k < 7) w[k++] = upc(*p++); w[k] = 0; while (*p == ' ') p++; if (!k || k > 3 || (!istarts(p, "CLSD") && !istarts(p, "CLOSED"))) continue;
         bool d = false; for (int j = 0; j < n; j++) d = d || scmp(o[j], w) == 0; if (d || n >= max) continue; int j = n++; while (j && scmp(o[j - 1], w) > 0) { scpy(o[j], o[j - 1], 8); j--; } scpy(o[j], w, 8);
     }
     return n;

@@ -6,6 +6,14 @@ Flights that belong to nobody.
 
 ![Uncontrolled List](images/uncontrolled-list.png)
 
+## Install and use, in short
+
+1. Download [`Uncontrolled-List-Setup.exe`](download/Uncontrolled-List-Setup.exe?raw=true), close EuroScope and open the installer. Choose the **Plugins** folder of the package of your vACC.
+2. Open EuroScope: **OTHER SET** > **Plug-ins...** > **Load** > **Uncontrolled-List.dll**. In the same window, move your displays to the list **Allowed to draw on types**.
+3. The window appears on the radar. Type `.LFRUNC` and press <kbd>Enter</kbd> to close it or open it again.
+
+## Introduction
+
 ### What it is
 
 The **Uncontrolled List** shows the flights with a radar signal that no controller has.

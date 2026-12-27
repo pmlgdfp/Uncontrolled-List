@@ -88,7 +88,7 @@ static void RcTick() {
 static bool MsgWinOn() { int v = 1; JanGet(false, "LFR_G_on", v); return v != 0; }
 static char g_sndK = 'F', g_sndC[16] = "";
 static void MsgBad(const char *t) { MsgAdd(g_sndK, "", g_sndC, t, true, false, true); }   // nao seguiu: aparece a vermelho na mesma conversa
-// avisos do LPFR Tools: vao para a Message Window; no chat do EuroScope so se a janela estiver fechada (ou se for importante)
+// avisos do LPPC Tools: vao para a Message Window; no chat do EuroScope so se a janela estiver fechada (ou se for importante)
 static void LfrSay(CPlugIn *pl, const char *h, const char *s, const char *m, bool a, bool b, bool c, bool d, bool e) {
     MsgAdd('Y', LFR_NAME, "", m, false, b);
     if (d || e || !MsgWinOn()) pl->DisplayUserMessage(h, s, m, a, b, c, d, e);

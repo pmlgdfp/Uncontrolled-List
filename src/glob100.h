@@ -116,7 +116,7 @@ static LRESULT __stdcall LfrKeyProc(int code, WPARAM wp, LPARAM lp) {
     if (MA() && code == 0 && wp == 0x0D && !(lp & 0xC0000000)) FwKey();               // Enter na janela Flight Plan do TopSky = Apply
     if (M(MD_MSG) && code == 0 && wp == 0x0D && !(lp & 0xC0000000) && BarEnter(false)) return 1;   // Enter: a Message Window envia para o separador aberto
     if (M(MD_MSG) && code == 0 && wp == 0x6A && !(lp & 0xC0000000) && BarEnter(true)) return 1;    // NUM *: para a frequencia, ao aviao selecionado
-    if (MA() && code == 0 && wp == 0x7A) {   // F11
+    if (M(MD_FULL) && code == 0 && wp == 0x7A) {   // F11
         if (!(lp & 0x80000000L) && !(lp & 0x40000000L)) ToggleFull();
         return 1;
     }

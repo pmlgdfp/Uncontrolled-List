@@ -14,7 +14,7 @@
 //  .LFRCAP <total> <chegadas>  (ex.: .LFRCAP 30 20);  .LFRCAP 0 desliga os slots.
 //  .LFRBCLSD = TWY B fechada (15/10), .LFRBOPEN = aberta (30/20), .LFRBAUTO = automatico (NOTAM/datas).
 // ======================================================================
-static int g_capRate = 30, g_capArr = 20;
+static int g_capRate = 30, g_capArr = 20; static bool g_capDef = false;   // g_capDef: os numeros de Faro, so valem em Faro
 // TWY B fechada: a capacidade passa a metade (15 no total, 10 chegadas).
 // Modo AUTO: fechada quando o mapa "TWY B CLOSED" do Ground Radar esta ativo (datas do NOTAM) ou quando um
 // NOTAM de LPFR diz que a TWY B esta fechada. .LFRBOPEN / .LFRBCLSD forcam; .LFRBAUTO volta ao automatico.
@@ -59,6 +59,7 @@ static bool BravoClosedNow() {
 }
 static int g_effT = 30, g_effA = 20;   // limites em uso (com ou sem a B)
 static const int SLOT_TAXI = 10;      // do push a descolagem: 10 a 15 min (o aviao pode pushar 10-15 min antes do CTOT)
+struct SlD { char cs[12]; int want; }; static SlD g_sl[64]; static int g_nSl = 0;   // v207: partidas e a hora a que queriam descolar (minutos a partir de agora), para a janela das slots
 struct CtotRec { char cs[12]; int ctot; bool used; bool warned; };   // ctot em minutos do dia (UTC)
 static CtotRec g_ctot[64];
 
@@ -135,7 +136,7 @@ static int SlotPlace(int m, bool arr) {          // primeiro minuto livre a part
 }
 
 static void SlotUpdate(CPlugIn *pl) {
-    if (g_capRate <= 0) { for (int i = 0; i < 64; i++) g_ctot[i].used = false; return; }
+    if (g_capRate <= 0 || (g_capDef && !g_faro)) { for (int i = 0; i < 64; i++) g_ctot[i].used = false; g_nSl = 0; for (int i = 0; i < SLOT_H; i++) g_bT[i] = g_bA[i] = 0; return; }
     if (g_capArr <= 0 || g_capArr > g_capRate) g_capArr = g_capRate;
     g_bravo = BravoClosedNow();
     g_effT = g_bravo ? (g_capRate + 1) / 2 : g_capRate; g_effA = g_bravo ? (g_capArr + 1) / 2 : g_capArr;
@@ -195,6 +196,7 @@ static void SlotUpdate(CPlugIn *pl) {
     for (int i = 0; i < g_nTrf && na < 96; i++) {   // chegadas ainda fora do alcance (dados da rede)
         int m = TrfEta(g_trf[i], 179); if (m >= 0 && !pl->RadarTargetSelect(g_trf[i].cs).IsValid()) arrs[na++] = m;
     }
+    g_nSl = nd; for (int i = 0; i < nd; i++) { int j = i; for (; j && g_sl[j - 1].want > deps[i].plan; j--) g_sl[j] = g_sl[j - 1]; scpy(g_sl[j].cs, deps[i].cs, 12); g_sl[j].want = deps[i].plan; }
     // 1) chegadas, por ordem da hora de aterragem
     for (int i = 1; i < na; i++) for (int j = i; j > 0 && arrs[j - 1] > arrs[j]; j--) { int t = arrs[j]; arrs[j] = arrs[j - 1]; arrs[j - 1] = t; }
     for (int i = 0; i < na; i++) SlotPlace(arrs[i], true);

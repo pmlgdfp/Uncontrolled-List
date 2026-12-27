@@ -1,7 +1,7 @@
 // ======================================================================
 //  v205: posicao LPFR_TMA (119.130, FL110 a FL240). Ve o mesmo que LPFR_APP; so muda a frequencia, o nome e os niveis. Com ela ligada, LPFR_APP fica ate ao FL100; sem ela, LPFR_APP tem tudo, como antes.
 //  O .ese da vACC nao a tem. Junta-se aqui, no ficheiro que cada um ja tem: a posicao, os setores divididos no FL105 (como o Porto: PRAPP em baixo, PRTMA em cima) e as linhas de fronteira.
-//  Codigos: LPFR_APP = FRAPP, LPFR_TMA = FRTMA. LPFR_U_APP (FRTMU) e a mesma posicao com um indicativo acabado em APP, para o caso de a rede nao aceitar _TMA.
+//  Codigos: LPFR_APP = FRAPP, LPFR_TMA = FRTMA.
 //  Depois: lista das frequencias, perfis de ligacao, CPDLC (LPYU) e os mapas do TopSky que so apareciam com LPFR_APP.
 // ======================================================================
 static const char *const TM_S[3][3] = { { "LPPC\xB7TMAFR\xB7" "000\xB7" "245", "LPPC\xB7TMAFR\xB7" "000\xB7" "105", "LPPC\xB7TMAFR\xB7" "105\xB7" "245" }, { "LPPC\xB7" "DELFAR\xB7" "095\xB7" "245", "LPPC\xB7" "DELFAR\xB7" "095\xB7" "105", "LPPC\xB7" "DELFAR\xB7" "105\xB7" "245" },
@@ -14,14 +14,14 @@ static void TmPut(TmOut &o, const char *p, const char *e, int k, const char *own
 }
 static const char *TmNx(const char *p) { p = SuEol(p); return *p ? p + 1 : p; }
 static bool TmEse(char *bn) {                                           // devolve true se o .ese em uso tem a posicao
-    static const char *const UP = "FRTMA:FRTMU:FRAPP", *const LO = "FRAPP"; if (!SuNewest("LPPC-Package_*.ese", bn)) return false; DWORD n = 0; char *t = RtRead(bn, n); if (!t) return false; t[n] = 0; if (SuFind(t, ";LPFR-TMA")) { RtFree(t); return true; }
+    static const char *const UP = "FRTMA:FRAPP", *const LO = "FRAPP"; if (!SuNewest("LPPC-Package_*.ese", bn)) return false; DWORD n = 0; char *t = RtRead(bn, n); if (!t) return false; t[n] = 0; if (SuFind(t, ";LPFR-TMA")) { RtFree(t); return true; }
     TmOut o; o.n = 0; o.b = SuNew(n + 40000); int seen = 0; bool ok = false; if (o.b) {
         for (const char *p = t; *p;) {
             const char *x = TmNx(p), *e = x; while (e > p && (e[-1] == '\n' || e[-1] == '\r')) e--;
             if (o.n + (DWORD)(t + n - p) + 9000 > n + 40000) { seen = 0; break; }
             if (istarts(p, "LPFR_APP:") && SuFind(p, ":FRTMA:") && SuFind(p, ":FRTMA:") < e) {
-                TmPut(o, p, x, 0, LO); o.s(";LPFR-TMA: posicao LPFR_TMA (119.130, FL110-FL240); LPFR_U_APP e a mesma, com indicativo de APP\r\n"); const char *q = p; for (int c = 0; q < e && c < 7; q++) if (*q == ':') c++;
-                o.s("LPFR_TMA:Faro Control:119.130:FRTMA::LPFR:TMA:"); o.cp(q, x); o.s("LPFR_U_APP:Faro Control:119.130:FRTMU:U:LPFR:APP:"); o.cp(q, x); seen |= 1; p = x; continue;
+                TmPut(o, p, x, 0, LO); o.s(";LPFR-TMA: posicao LPFR_TMA (119.130, FL110-FL240)\r\n"); const char *q = p; for (int c = 0; q < e && c < 7; q++) if (*q == ':') c++;
+                o.s("LPFR_TMA:Faro TMA:119.130:FRTMA::LPFR:TMA:"); o.cp(q, x); seen |= 1; p = x; continue;
             }
             if (istarts(p, "SECTOR:")) {
                 const char *z = x; while (*z && *z != '\r' && *z != '\n' && !istarts(z, "SECTOR:")) z = TmNx(z); const int s = TmAt(p + 7, e); const bool bej = istarts(p + 7, "LPPC\xB7" "DELFAR BEJN\xB7" "105\xB7" "245:");
@@ -49,17 +49,31 @@ static bool TmEse(char *bn) {                                           // devol
 }
 static void TmFile(const char *f, int what) {                           // 0 frequencias, 1 perfis de ligacao, 2 CPDLC, 3 mapas do TopSky, 4 definicoes locais do TopSky
     DWORD n = 0; char *t = RtRead(f, n); if (!t) return; t[n] = 0; TmOut o; o.n = 0; o.b = SuNew(n + 6000); bool ch = false; const char *const nl = SuFind(t, "\r\n") ? "\r\n" : "\n"; const auto ln = [&](const char *s) { o.s(s); o.s(nl); };
-    static const char *const CS[2] = { "LPFR_TMA", "LPFR_U_APP" }; const bool has = what < 3 ? SuFind(t, what == 2 ? "LOGIN:LPYU:" : "LPFR_TMA") != 0 : what == 4 && SuFind(t, "[LPFR_TMA]") != 0;
+    static const char *const CS[1] = { "LPFR_TMA" }; const bool has = what < 3 ? SuFind(t, what == 2 ? "LOGIN:LPYU:" : "LPFR_TMA") != 0 : what == 4 && SuFind(t, "[LPFR_TMA]") != 0;
     if (o.b && !has) for (const char *p = t; *p;) {
         const char *x = TmNx(p);
-        if (what == 0 && istarts(p, "AG:LPFR_APP")) { o.cp(p, x); for (const char *c : CS) { o.s("AG:"); o.s(c); o.s(" Faro Control:119.130:novoice:"); ln(c); } ch = true; p = x; continue; }
+        if (what == 0 && istarts(p, "AG:LPFR_APP")) { o.cp(p, x); for (const char *c : CS) { o.s("AG:"); o.s(c); o.s(" Faro TMA:119.130:novoice:"); ln(c); } ch = true; p = x; continue; }
         if (what == 1 && istarts(p, "PROFILE:LPFR_APP:")) {
-            const char *z = x; while (*z && !istarts(z, "PROFILE:") && !istarts(z, "END")) z = TmNx(z); o.cp(p, z); for (const char *c : CS) { o.s("PROFILE:"); o.s(c); o.cp(p + 16, x); ln("ATIS2:Faro Control - CPDLC LOGON LPYU."); for (const char *q = x; q < z; q = TmNx(q)) if (istarts(q, "ATIS3:") || istarts(q, "ATIS4:")) o.cp(q, TmNx(q)); } ch = true; p = z; continue; }
-        if (what == 2 && istarts(p, "LOGIN:LPYF:")) { TmPut(o, p, x, 0, "FRAPP"); ln("LOGIN:LPYU:FARO CTL:FRTMA"); ln("LOGIN:LPYU:FARO CTL:FRTMU"); ch = true; p = x; continue; }
-        if (what == 3 && istarts(p, "AND_ACTIVE:ID:FRTMA:")) { o.s("AND_ACTIVE:ID:FRTMA,FRTMU,FRAPP:"); o.cp(p + 20, x); ch = true; p = x; continue; }
+            const char *z = x; while (*z && !istarts(z, "PROFILE:") && !istarts(z, "END")) z = TmNx(z); o.cp(p, z); for (const char *c : CS) { o.s("PROFILE:"); o.s(c); o.cp(p + 16, x); ln("ATIS2:Faro TMA - CPDLC LOGON LPYU."); for (const char *q = x; q < z; q = TmNx(q)) if (istarts(q, "ATIS3:") || istarts(q, "ATIS4:")) o.cp(q, TmNx(q)); } ch = true; p = z; continue; }
+        if (what == 2 && istarts(p, "LOGIN:LPYF:")) { TmPut(o, p, x, 0, "FRAPP"); ln("LOGIN:LPYU:FARO TMA:FRTMA"); ch = true; p = x; continue; }
+        if (what == 3 && istarts(p, "AND_ACTIVE:ID:FRTMA:")) { o.s("AND_ACTIVE:ID:FRTMA,FRAPP:"); o.cp(p + 20, x); ch = true; p = x; continue; }
         if (what == 4 && istarts(p, "[LPFR_APP]")) { const char *z = x; while (*z && *z != '[' && *z != '{') z = TmNx(z); o.cp(p, z); for (const char *c : CS) { o.s("["); o.s(c); ln("]"); for (const char *q = x; q < z; q = TmNx(q)) if (*q > ' ' && *q != '/') o.cp(q, TmNx(q)); } ch = true; p = z; continue; }
         o.cp(p, x); p = x;
     }
     if (ch) { if (SuPut(f, o.b, o.n)) g_suOk |= 64; else g_suBad |= 64; } if (o.b) HeapFree(GetProcessHeap(), 0, o.b); RtFree(t);
 }
-static void SuTma() { char bn[100]; if (!TmEse(bn)) return; TmFile("LPPC\\Settings\\VoiceChannels.txt", 0); TmFile("LPPC\\Settings\\Settings.txt", 1); TmFile("LPPC\\Plugins\\topsky\\TopSkyCPDLC.txt", 2); TmFile("LPPC\\Plugins\\topsky\\TopSkyMaps.txt", 3); TmFile("LPPC\\Plugins\\topsky\\TopSkySettingsLocal.txt", 4); }
+static void TmClean(const char *f) {                                    // v208: arruma o que as versoes 205 a 207 juntavam: sem LPFR_U_APP (FRTMU) e com o nome Faro TMA
+    DWORD n = 0; char *t = RtRead(f, n); if (!t) return; t[n] = 0; TmOut o; o.n = 0; bool ch = false; o.b = SuFind(t, "LPFR_U_APP") || SuFind(t, "FRTMU") || SuFind(t, "Faro Control:119.130") || SuFind(t, "Faro Control - CPDLC LOGON LPYU") || SuFind(t, "LPYU:FARO CTL") ? SuNew(n + 2) : 0;
+    if (o.b) {
+        static const char *const R[][2] = { { ":FRTMU", "" }, { ",FRTMU", "" }, { "; LPFR_U_APP e a mesma, com indicativo de APP", "" }, { "Faro Control:119.130", "Faro TMA:119.130" }, { "Faro Control - CPDLC LOGON LPYU", "Faro TMA - CPDLC LOGON LPYU" }, { "LOGIN:LPYU:FARO CTL:FRTMA", "LOGIN:LPYU:FARO TMA:FRTMA" } }; bool skip = false;
+        for (const char *p = t; *p;) {
+            const char *x = TmNx(p); if (istarts(p, "PROFILE:") || istarts(p, "END") || *p == '[' || *p == '{') skip = istarts(p, "PROFILE:LPFR_U_APP:") || istarts(p, "[LPFR_U_APP]");
+            if (!skip && !istarts(p, "LPFR_U_APP:") && !istarts(p, "AG:LPFR_U_APP") && !istarts(p, "LOGIN:LPYU:FARO CTL:FRTMU")) while (p < x) { int k = 0; while (k < 6 && !istarts(p, R[k][0])) k++; if (k < 6) { o.s(R[k][1]); p += slen(R[k][0]); ch = true; } else o.b[o.n++] = *p++; } else ch = true;
+            p = x;
+        }
+        if (ch) SuPut(f, o.b, o.n); HeapFree(GetProcessHeap(), 0, o.b);
+    }
+    RtFree(t);
+}
+static void SuTma() { char bn[100]; if (!TmEse(bn)) return; TmClean(bn); TmFile("LPPC\\Settings\\VoiceChannels.txt", 0); TmFile("LPPC\\Settings\\Settings.txt", 1); TmFile("LPPC\\Plugins\\topsky\\TopSkyCPDLC.txt", 2); TmFile("LPPC\\Plugins\\topsky\\TopSkyMaps.txt", 3); TmFile("LPPC\\Plugins\\topsky\\TopSkySettingsLocal.txt", 4);
+    static const char *const F[] = { "LPPC\\Settings\\VoiceChannels.txt", "LPPC\\Settings\\Settings.txt", "LPPC\\Plugins\\topsky\\TopSkyCPDLC.txt", "LPPC\\Plugins\\topsky\\TopSkyMaps.txt", "LPPC\\Plugins\\topsky\\TopSkySettingsLocal.txt" }; for (const char *f : F) TmClean(f); }

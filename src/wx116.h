@@ -119,6 +119,18 @@ static void AtisFind(const char *b, const char *st, char *out) {
     }
     if (l2) { out[0] = l2; out[1] = 0; }
 }
+// v207: posicoes ligadas do pais (dados da rede VATSIM). O EuroScope so da as que estao ao alcance do radar
+struct PosR { char cs[16]; double f; }; enum { POS_N = 40 }; static PosR g_posN[POS_N], g_posX[POS_N]; static int g_nPosN = 0, g_nPosX = 0; static DWORD g_posAt = 0;
+static bool PosCs(const char *c) {                                    // indicativo de uma posicao de controlo
+    static const char *const S[] = { "_DEL", "_GND", "_TWR", "_APP", "_DEP", "_CTR", "_FSS" }; const int n = c ? slen(c) : 0; if (n < 6) return false; for (const char *q : S) if (ieq(c + n - 4, q)) return true; return TmaCs(c);
+}
+static int PosParse(const char *b, PosR *o) {
+    int n = 0; for (; *b && n < POS_N; b++) {
+        if (*b != '"' || !istarts(b, "\"callsign\"")) continue; const char *p = b + 10; while (*p == ' ' || *p == ':') p++; if (*p != '"' || upc(p[1]) != g_apt[0] || upc(p[2]) != g_apt[1]) continue; char c[16]; int k = 0; for (p++; *p && *p != '"' && k < 15; p++) c[k++] = upc(*p); c[k] = 0; if (!PosCs(c)) continue;
+        for (int i = 0; i < 60 && *p && !istarts(p, "\"frequency\""); i++) p++; if (!istarts(p, "\"frequency\"")) continue; p += 11; while (*p == ' ' || *p == ':' || *p == '"') p++; int a = 0, d = 0, m = 0; while (*p >= '0' && *p <= '9') a = a * 10 + *p++ - '0'; if (*p == '.') for (p++; *p >= '0' && *p <= '9' && m < 3; p++, m++) d = d * 10 + *p - '0'; while (m++ < 3) d *= 10;
+        if (a < 118 || a > 136) continue; scpy(o[n].cs, c, 16); o[n++].f = a + d / 1000.0; }
+    return n;
+}
 static DWORD WINAPI WxThread(void *mod) {
     if (g_wxJob == 1) {
         DWORD n = WxGet(g_wxUrl);
@@ -150,7 +162,7 @@ static DWORD WINAPI WxThread(void *mod) {
             g_nTrfNext = TrfParse(g_wxBuf, n, g_trfNext, TRF_MAX, GetTickCount(), st.wHour * 3600 + st.wMinute * 60 + st.wSecond);
             g_trfReady = 1;
         }
-        if (n > 1000) { AtisFind(g_wxBuf, g_wxUrl, g_atisNext); AtisFind(g_wxBuf, g_apt, g_atisFrNext); g_wxReadyAtis = 1; }              // sem resposta: fica a letra que ja la estava
+        if (n > 1000) { AtisFind(g_wxBuf, g_wxUrl, g_atisNext); AtisFind(g_wxBuf, g_apt, g_atisFrNext); g_nPosX = PosParse(g_wxBuf, g_posX); g_wxReadyAtis = 1; }              // sem resposta: fica a letra que ja la estava
     } else if (g_wxJob == 5) {   // zonas do AUP de hoje (LARA da vACC, o mesmo servico que o TopSky usa)
         if (WxGet("https://lara.vatsim.pt/api/areas/LP/rule/?format=eaup_timing") > 20 && hasSub(g_wxBuf, "\"areas\"")) { g_aupBad = 0; AupTake(g_wxBuf); } else g_aupBad = 1;   // falhou: tenta outra vez daqui a 1 min
     } else if (g_wxJob == 6) {   // QNH dos destinos
@@ -165,13 +177,16 @@ static DWORD WINAPI WxThread(void *mod) {
     if (mod) FreeLibraryAndExitThread((HINSTANCE)mod, 0);
     return 0;
 }
+static char g_metX[5][5], g_metAsk[5] = "";                          // v207: aeroportos com ATIS no EuroScope: o METAR deles tambem vem por aqui; g_metAsk = este ja a seguir
+static int MetList(char o[8][5]) { int n = 0; const auto ad = [&](const char *a) { if (!a[0]) return; for (int i = 0; i < n; i++) if (ieq(o[i], a)) return; scpy(o[n++], a, 5); }; ad(g_metSel); ad(g_apt); for (int i = 0; i < 5; i++) ad(g_metX[i]); return n; }
 static void WxStart(int job) {
     if (g_wxBusy) return;
     if (!g_wxBuf) g_wxBuf = (char *)HeapAlloc(GetProcessHeap(), 0, WXBUF);
     if (!g_not) { g_not = (NotamRec *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof(NotamRec) * NOTMAX); g_notNext = (NotamRec *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof(NotamRec) * NOTMAX); }
     if (!g_wxBuf || !g_not || !g_notNext) return;
     g_wxJob = job;
-    if (job == 3 || job == 4) { static char l[5] = ""; static bool fr = false; if (!ieq(l, g_metSel)) { scpy(l, g_metSel, 5); fr = false; } else fr = job == 4 && !fr; scpy(g_wxUrl, fr ? g_apt : g_metSel, 8); }   // v189: com outro aerodromo na janela do MET, o de Faro continua a vir (ATIS)
+    if (job == 3) scpy(g_wxUrl, g_metSel, 8);
+    if (job == 4) { static char ls[5] = ""; static int ix = 0; char l[8][5]; const int n = MetList(l); if (g_metAsk[0]) { scpy(g_wxUrl, g_metAsk, 8); g_metAsk[0] = 0; } else { ix = ieq(ls, g_metSel) && n ? (ix + 1) % n : 0; scpy(ls, g_metSel, 5); scpy(g_wxUrl, n ? l[ix] : g_metSel, 8); } }   // a vez: o da janela do MET, o da pessoa e os que tem ATIS
     if (job == 1) {
         const char *a = "https://aviationweather.gov/api/data/taf?ids="; int k = 0;
         for (; *a; a++) g_wxUrl[k++] = *a;
@@ -189,7 +204,7 @@ static bool WxTick() {                             // no OnTimer (fio principal)
     if (g_wxReadyTaf) { scpy(g_taf, g_tafNext, 1400); g_wxReadyTaf = 0; ch = true; }
     if (g_wxReadyMet) { if (g_metNext[0]) MetSet(g_metNextSt, g_metNext); g_wxReadyMet = 0; ch = true; }
     if (g_wxReadyAtis) {
-        scpy(g_atis, g_atisNext, 4); g_wxReadyAtis = 0; ch = true;
+        scpy(g_atis, g_atisNext, 4); g_wxReadyAtis = 0; ch = true; g_nPosN = g_nPosX; for (int i = 0; i < g_nPosN; i++) g_posN[i] = g_posX[i]; g_posAt = Nz(GetTickCount());
         if (scmp(g_atisFr, g_atisFrNext) != 0) { static bool first = true; g_atisFrNew = !first && g_atisFrNext[0]; first = false; scpy(g_atisFr, g_atisFrNext, 4); RefreshAllLfr(); }   // barra do radar de solo
     }
     if (g_wxReadyNot) {
@@ -199,7 +214,8 @@ static bool WxTick() {                             // no OnTimer (fio principal)
     if (g_trfReady) { TrfApply(); g_trfReady = 0; ch = true; }
     if (g_dqOk) { for (int i = 0; i < g_dqK; i++) for (int j = 0; j < DQN; j++) if (g_dq[j].st[0] && ieq(g_dq[j].st, g_dqX[i].st)) { g_dq[j].q = g_dqX[i].q; break; } if (g_dqK) RefreshAllLfr(); g_dqOk = 0; }
     DWORD now = GetTickCount(), every = g_trfHi > 0 && g_netOn ? 15000 : 60000;
-    if (!g_wxBusy && (!g_metOnce || now - g_metAt > 60000)) { g_metOnce = true; g_metAt = now; WxStart(4); }
+    if (!M(MD_MET | MD_NOT | MD_ATIS | MD_TRF | MD_S2 | MD_RTE | MD_EXT)) { if (!g_wxBusy && g_netOn && (!g_atisOnce || now - g_atisAt >= 30000)) { g_atisOnce = true; g_atisAt = now; WxStart(3); } return ch; }   // so a janela das posicoes
+    char ml[8][5]; const int mn = MetList(ml); if (!g_wxBusy && (!g_metOnce || now - g_metAt > (mn < 3 ? 60000u : 120000u / mn) || (g_metAsk[0] && now - g_metAt > 1500))) { g_metOnce = true; g_metAt = now; WxStart(4); }
     else if (!g_wxBusy && g_aupWant && (!g_aupAt || now - g_aupAt > (g_aupBad ? 60000u : 300000u))) { g_aupAt = Nz(now); WxStart(5); }   // logo a seguir ao METAR: as restricoes do dia
     else if (!g_wxBusy && (!g_dqAt || now - g_dqAt > 4000) && DqWant()) { g_dqAt = Nz(now); WxStart(6); }
     else if (!g_wxBusy && (!g_tafOnce || now - g_tafAt > 600000)) { g_tafOnce = true; g_tafAt = now; WxStart(1); }

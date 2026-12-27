@@ -68,6 +68,7 @@ EXPORTS
   ?GetFrequency@CGrountToAirChannel@EuroScopePlugIn@@QAENXZ
   ?GetGroundState@CFlightPlan@EuroScopePlugIn@@QBEPBDXZ
   ?GetIsPrimary@CGrountToAirChannel@EuroScopePlugIn@@QAE_NXZ
+  ?GetName@CGrountToAirChannel@EuroScopePlugIn@@QAEPBDXZ
   ?GetIsTextReceiveOn@CGrountToAirChannel@EuroScopePlugIn@@QAE_NXZ
   ?GetName@CSectorElement@EuroScopePlugIn@@QBEPBDXZ
   ?GetOrigin@CFlightPlanData@EuroScopePlugIn@@QBEPBDXZ
@@ -181,3 +182,4 @@ EXPORTS
   ?SetSquawk@CFlightPlanControllerAssignedData@EuroScopePlugIn@@QAE_NPBD@Z
   ?StartTagFunction@CRadarScreen@EuroScopePlugIn@@QAEXPBD0H00HUtagPOINT@@UtagRECT@@@Z
   ?StartTracking@CFlightPlan@EuroScopePlugIn@@QAE_NXZ
+  ?TogglePrimary@CGrountToAirChannel@EuroScopePlugIn@@QAEXXZ

@@ -45,7 +45,7 @@
         if (*m) { if (istarts(m, "METAR ")) m += 6; if (istarts(m, g_metSel)) { m += 4; while (*m == ' ') m++; } } k = Cat(t, k, *m ? m : "---", 440);
         RECT ra = GetRadarArea(); int mw = (s2On && s2y < y + 18 && s2x > x + 200 ? s2x : ra.right) - x - 14; if (TextW(dc, t) > mw) { while (k > 8 && TextW(dc, t) > mw - 14) t[--k] = 0; Cat(t, k, "...", 455); }   // nao cabe: clicar mostra o resto
         const int w = metW = TextW(dc, t); if (mOn) Fill(dc, mkrect(x - 5, y, x + w + 5, y + 17), RGB(0, 165, 219));
-        Text(dc, x, y, t, g_metNewAt && !mOn ? RGB(240, 225, 41) : RGB(210, 210, 210)); { int wa = 0; if (ieq(g_metSel, g_apt)) { char c[24]; int j = 0; while (j < 20 && t[j] && !(t[j] == ' ' && t[j + 1] == ' ')) { c[j] = t[j]; j++; } c[j] = 0; wa = TextW(dc, c) + 4; AddScreenObject(54, "LFR_M_AT", mkrect(x - 6, y - 2, x + wa, y + 18), false, "ATIS"); } AddScreenObject(54, "LFR_M_BAR", mkrect(x + (wa ? wa : -6), y - 2, x + w + 6, y + 18), false, "METAR / TAF"); }
+        Text(dc, x, y, t, g_metNewAt && !mOn ? RGB(240, 225, 41) : RGB(210, 210, 210)); { int wa = 0; if (ieq(g_metSel, g_apt) || AtOf(g_metSel)) { char c[24]; int j = 0; while (j < 20 && t[j] && !(t[j] == ' ' && t[j + 1] == ' ')) { c[j] = t[j]; j++; } c[j] = 0; wa = TextW(dc, c) + 4; AddScreenObject(54, "LFR_M_AT", mkrect(x - 6, y - 2, x + wa, y + 18), false, "ATIS"); } AddScreenObject(54, "LFR_M_BAR", mkrect(x + (wa ? wa : -6), y - 2, x + w + 6, y + 18), false, "METAR / TAF"); }
     }
     // v160: letra do ATIS de Faro na barra cinzenta do radar de solo, a seguir a NORMAL / LVP, com o desenho do QNH: letra nova = amarelo ate se clicar
     void DrawAtisBar(HDC dc) {
@@ -137,7 +137,7 @@
     bool BoxClick(const char *id) {
         if (ieq(id, "LFR_M_CLOSE")) mOn = false;
         else if (ieq(id, "LFR_M_BAR")) MetToggle();
-        else if (ieq(id, "LFR_ATISG") || ieq(id, "LFR_M_AT")) { g_atisFrNew = false; atOn = !atOn; }
+        else if (ieq(id, "LFR_ATISG") || ieq(id, "LFR_M_AT")) { g_atisFrNew = false; atOn = !atOn; const AtP *q = AtOf(id[4] == 'M' ? g_metSel : g_apt); if (atOn && q) g_atW = (int)(q - g_atP); }
         else if (ieq(id, "LFR_METG")) { if (g_gmNew) g_gmAck = true; else MetToggle(); }
         else if (ieq(id, "LFR_M_ST")) {   // proxima estacao com METAR recebido (as do .QD / ATIS)
             int cur = -1;
