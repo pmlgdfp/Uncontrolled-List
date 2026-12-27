@@ -1,0 +1,10 @@
+LIBRARY wininet.dll
+EXPORTS
+  HttpOpenRequestA@32
+  HttpSendRequestA@20
+  InternetCloseHandle@4
+  InternetConnectA@32
+  InternetOpenA@20
+  InternetOpenUrlA@24
+  InternetReadFile@16
+  InternetSetOptionA@16

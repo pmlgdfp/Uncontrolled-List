@@ -1,0 +1,5 @@
+*.obj
+*.lib
+/src/*.dll
+/plugin/*.dll
+EuroScopePlugIn.h
