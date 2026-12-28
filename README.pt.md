@@ -2,13 +2,15 @@
 
 Voos que não são de ninguém.
 
-[English](README.md) · **Português** · [Descarregar](download) · [Manual em PDF](manual/Uncontrolled-List-Manual-PT.pdf)
+[English](README.md) · **Português** · [Descarregar](https://github.com/pmlgdfp/Uncontrolled-List/releases/latest) · [Manual em PDF](manual/Uncontrolled-List-Manual-PT.pdf)
+
+![Downloads](https://img.shields.io/github/downloads/pmlgdfp/Uncontrolled-List/total?label=downloads)
 
 ![Uncontrolled List](images/uncontrolled-list.png)
 
 ## Instalar e usar, em resumo
 
-1. Descarrega [`Uncontrolled-List-Quick.exe`](download/Uncontrolled-List-Quick.exe?raw=true), fecha o EuroScope e dá-lhe dois cliques. Ele instala tudo sozinho.
+1. Descarrega [`Uncontrolled-List-Quick.exe`](https://github.com/pmlgdfp/Uncontrolled-List/releases/latest/download/Uncontrolled-List-Quick.exe), fecha o EuroScope e dá-lhe dois cliques. Ele instala tudo sozinho.
 2. Abre o EuroScope: já está ligado.
 3. A janela aparece no radar. Escreve `.LFRUNC` e carrega em <kbd>Enter</kbd> para a fechar ou voltar a abrir.
 
@@ -33,14 +35,14 @@ A **Uncontrolled List** mostra os voos com sinal de radar que nenhum controlador
 
 ### O que há para descarregar
 
-Está tudo na página do projeto, na pasta [`download`](download). Escolhe **um** destes ficheiros:
+Está tudo na página do projeto, nos [Releases](https://github.com/pmlgdfp/Uncontrolled-List/releases/latest). Escolhe **um** destes ficheiros:
 
 | Ficheiro | Para que serve |
 |---|---|
-| [`Uncontrolled-List-Quick.exe`](download/Uncontrolled-List-Quick.exe?raw=true) | Rápido. Dois cliques e fica pronto: encontra o EuroScope, instala e liga. Com mais dois cliques, tira. |
-| [`Uncontrolled-List-Setup.exe`](download/Uncontrolled-List-Setup.exe?raw=true) | Normal. Instalador em que escolhes a pasta. |
-| [`Uncontrolled-List.zip`](download/Uncontrolled-List.zip?raw=true) | O plugin, este manual e as licenças, para copiar à mão. |
-| [`Uncontrolled-List.dll`](download/Uncontrolled-List.dll?raw=true) | Só o plugin. |
+| [`Uncontrolled-List-Quick.exe`](https://github.com/pmlgdfp/Uncontrolled-List/releases/latest/download/Uncontrolled-List-Quick.exe) | Rápido. Dois cliques e fica pronto: encontra o EuroScope, instala e liga. Com mais dois cliques, tira. |
+| [`Uncontrolled-List-Setup.exe`](https://github.com/pmlgdfp/Uncontrolled-List/releases/latest/download/Uncontrolled-List-Setup.exe) | Normal. Instalador em que escolhes a pasta. |
+| [`Uncontrolled-List.zip`](https://github.com/pmlgdfp/Uncontrolled-List/releases/latest/download/Uncontrolled-List.zip) | O plugin, este manual e as licenças, para copiar à mão. |
+| [`Uncontrolled-List.dll`](https://github.com/pmlgdfp/Uncontrolled-List/releases/latest/download/Uncontrolled-List.dll) | Só o plugin. |
 
 ### Rápido
 

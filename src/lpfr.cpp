@@ -394,7 +394,7 @@ public:
     CLfrScreen(bool isGround) {
         ground = isGround;
         tOn = (isGround || !MA()) && M(MD_TIM); pOn = !MA() && M(MD_POS); slOn = !MA() && M(MD_SLW); slx = 700; sly = 120; sOn = (isGround || !MA()) && M(MD_SEQ); sqFit = false; aOn = (isGround || !MA()) && M(MD_ARR); arX = arY = -1; arO[0] = arO[1] = 0;
-        tx = 60; ty = 120; px = 360; py = 120; sx = 250; sy = 120;
+        tx = 60; ty = 120; px = 360; py = 120; sx = 250; sy = 120; if (!isGround && !MA()) { sx = tx = 9000; slx = 800; }   // 9000 = ainda sem sitio: a direita, longe das listas do EuroScope
         InitWins(); ApInit(); BoxInit(); AtInit(); CpInit(); MsgInit(); S2Init();
         for (int i = 0; i < 24; i++) if (!g_screens[i]) { g_screens[i] = this; break; }
     }
@@ -717,6 +717,7 @@ public:
         if (!ground) { DrawHover(hDC, 0); if (all) DrawShortcut(hDC); else if (M(MD_MET)) MetAlone(hDC); if (s2On) { DrawS2(hDC); CvTake(this, hDC, 1); } DrawLists(hDC); }
         if (ground && M(MD_MET)) DrawAtisBar(hDC);
         if (sqFit && ground) SqPlace();
+        if (!ground && !MA() && (sx >= 9000 || tx >= 9000)) { RECT ra = GetRadarArea(); const int y = GwTop() + 40; int x = ra.right - 20 - SqW(); if (sx >= 9000) { sx = x; sy = y; } x = (sOn ? x - 8 : ra.right - 20) - TM_W; if (tx >= 9000) { tx = x; ty = y; } }
         if (tOn) UiInside(tx, ty, TM_W, SeqHeight()); if (sOn) UiInside(sx, sy, SqW(), SqH()); if (pOn) UiInside(px, py, 170, 60); if (slOn) UiInside(slx, sly, 306, 240); if (ground && apOn && g_faro && M(MD_APPW)) UiInside(apx, apy, apw, aph);
         if (ground && apOn && g_faro && M(MD_APPW)) { ApObjects(); DrawApp(hDC); }
         DrawBoxes(hDC);
