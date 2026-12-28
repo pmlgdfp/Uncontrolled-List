@@ -406,7 +406,8 @@ public:
     }
     virtual void OnAsrContentToBeClosed(void) { delete this; }
     void ModOn(int m) {                                                 // partes que chegaram de outra DLL (mod199.h)
-        for (int i = 0; i < LW_N; i++) if (!ground && (m & 1 << i)) lw[i].on = true; if (m & MD_TIM) tOn = true; if (m & MD_SEQ) sOn = true; if (m & MD_ARR) aOn = true; if (!ground) { if (m & MD_S2) s2On = true; if (m & MD_MSG) gOn = true; if (m & MD_NOT) nbOn = true; } if (m & MD_POS) pOn = true; if (m & MD_SLW) slOn = true;
+        const auto sv = [&](const char *n) { int v = 1; JanGet(ground, n, v); return v != 0; };   // o que se fechou fica fechado
+        for (int i = 0; i < LW_N; i++) if (!ground && (m & 1 << i)) { char n[] = "LFR_W0_on"; n[5] = (char)('0' + i); lw[i].on = sv(n); } if (m & MD_TIM) tOn = sv("LFR_T_on"); if (m & MD_SEQ) sOn = sv("LFR_S_on"); if (m & MD_ARR) aOn = sv("LFR_AR_on"); if (!ground) { if (m & MD_S2) s2On = true; if (m & MD_MSG) gOn = true; if (m & MD_NOT) nbOn = true; } if (m & MD_POS) pOn = true; if (m & MD_SLW) slOn = true;
     }
 
     void LoadInt(const char *name, int &v) {

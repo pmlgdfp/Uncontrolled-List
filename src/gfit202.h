@@ -20,10 +20,29 @@
             for (int i = 0; i <= 40; i++) GmAdd(THR10_LA + dla * i / 40 + ny * 190 / 111132.0, THR10_LO + dlo * i / 40 + nx * 190 / 111132.0 / cs, 45, ppn);
         }
     }
+    // as janelas do proprio Ground Radar (as definicoes dele, gerais e do aeroporto): as nossas nao abrem por cima delas. So nas partes: no plugin completo essas janelas estao fechadas
+    RECT grR[8]; bool grOn[8] = { false, false, false, false, false, false, false, false };
+    void GrWins() {
+        for (int i = 0; i < 8; i++) grOn[i] = false; if (!ground || MA()) return; char p[340]; void *gr = GetModuleHandleA("GRplugin.dll"); if (!gr) return; int k = (int)GetModuleFileNameA((HANDLE)gr, p, 290); while (k > 0 && p[k - 1] != '\\') k--;
+        static const struct { const char *k; int s, on, w, h; } K[9] = { { "Window_METAR=", 0, 0, 310, 76 }, { "Window_QNH=", 1, 0, 110, 70 }, { "Window_APP=", 2, 1, 400, 200 }, { "Window_WindRose=", 3, 1, 226, 215 }, { "List_Arrival=", 4, 0, 230, 240 }, { "List_Stand=", 5, 0, 140, 330 }, { "List_Alerts=", 6, 0, 260, 120 }, { "List_Inbound=", 7, 1, 224, 240 }, { "List_Inbound_DefPos=", 7, -1, 224, 240 } };
+        for (int f = 0; f < 2; f++) {
+            MCpy(p + k, f ? "GRpluginSettingsLocal.txt" : "GRpluginSettings.txt", 40); HANDLE h = MRawOpen(p, false); if (!h) continue; const DWORD n = GetFileSize(h, 0); char *b = n < 400000 ? (char *)HeapAlloc(GetProcessHeap(), 0, n + 2) : 0; DWORD rd = 0; if (b) { ReadFile(h, b, n, &rd, 0); b[rd] = 0; } CloseHandle(h); if (!b) continue;
+            bool mine = true; for (const char *q = b; *q;) {
+                const char *e = q; while (*e && *e != '\n') e++; if (*q == '[') { mine = false; for (const char *x = q; x < e; x++) if (MPre(x, g_apt)) mine = true; }
+                else if (mine) for (const auto &w : K) if (MPre(q, w.k)) {
+                    int v[6] = { 0, 0, 0, 0, 0, 0 }, c = 0; for (const char *x = q + MLen(w.k); x < e && c < 6;) { if (*x < '0' || *x > '9') break; while (*x >= '0' && *x <= '9') v[c] = v[c] * 10 + (*x++ - '0'); c++; if (*x == ',') x++; else break; }
+                    const int a = w.on + 1; grOn[w.s] = (w.on < 0 || (c > w.on && v[w.on])) && c >= a + 2; if (grOn[w.s]) { const bool z = c >= a + 4; grR[w.s] = mkrect(v[a], v[a + 1], v[a] + (z ? v[a + 2] : w.w), v[a + 1] + (z ? v[a + 3] : w.h)); }
+                }
+                q = *e ? e + 1 : e;
+            }
+            HeapFree(GetProcessHeap(), 0, b);
+        }
+    }
     int GwTop() { RECT ra = GetRadarArea(), tb = GetToolbarArea(); return (tb.bottom > ra.top ? tb.bottom : ra.top) + 24; }
     bool GwFree(int x, int y, int w, int h) {
         RECT ra = GetRadarArea(); if (x < ra.left || x + w > ra.right || y < GwTop() || y + h > ra.bottom) return false;
         if (gmOk) for (int c = (x - gmX) / gmW; c <= (x + w - 1 - gmX) / gmW && c < GM_N; c++) if (y + h > gmT[c] && y < gmB[c]) return false;
+        for (int i = 0; i < 8; i++) if (grOn[i] && x < grR[i].right + 5 && x + w + 5 > grR[i].left && y < grR[i].bottom + 5 && y + h + 5 > grR[i].top) return false;
         for (int i = 0; i < gwN; i++) if (x < gwR[i].right + 5 && x + w + 5 > gwR[i].left && y < gwR[i].bottom + 5 && y + h + 5 > gwR[i].top) return false; return true;
     }
     void GwPut(int x, int y, int w, int h) { if (gwN < 6) gwR[gwN++] = mkrect(x, y, x + w, y + h); }
@@ -33,7 +52,7 @@
     }
     void SqPlace() {
         RECT ra = GetRadarArea(); if (ra.right - ra.left < 900 || ra.bottom - ra.top < 500) return; if (ground && X(MX_MOU) && vwSt < 2 && ++gwWait < 60) { RequestRefresh(); return; }   // primeiro o mapa vai para o sitio dele
-        GmScan(); gwN = 0; SqMax(); const int R = ra.right - 3, B = ra.bottom - 3; int x, y, ux, uy, h = SeqHeight(); ArSpot(ux, uy);
+        GmScan(); GrWins(); gwN = 0; SqMax(); const int R = ra.right - 3, B = ra.bottom - 3; int x, y, ux, uy, h = SeqHeight(); ArSpot(ux, uy);
         // 1) DEP / ARR List e temporizador: ficam onde estao, se nao taparem nada
         bool ok = !tOn || GwFree(tx, ty, TM_W, h); if (ok && tOn) GwPut(tx, ty, TM_W, h); ok = ok && (!aOn || GwFree(ux, uy, AR_W, h)); if (ok && aOn) GwPut(ux, uy, AR_W, h);
         if (!ok) {
