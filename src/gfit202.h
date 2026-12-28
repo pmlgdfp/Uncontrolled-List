@@ -1,7 +1,7 @@
     // ===================== v202: no radar de solo nada fica por cima do mapa do aeroporto nem de outra janela =====================
     // O mapa e visto por colunas do ecra: do cimo ao fundo do que a pista, os caminhos e as stands ocupam. As janelas vao para o sitio livre mais perto do seu; se nao couberem, encolhem.
     enum { GM_N = 160 };                                                  // colunas
-    int gmT[GM_N], gmB[GM_N], gmX = 0, gmW = 12, gwN = 0, gwWait = 0; bool gmOk = false; DWORD gmAt = 0; RECT gwR[6];
+    int gmT[GM_N], gmB[GM_N], gmX = 0, gmW = 12, gwN = 0, gwWait = 0; bool gmOk = false; DWORD gmAt = 0; RECT gwR[8];
     void GmAdd(double la, double lo, double m, double ppn) {              // um ponto do mapa, com m metros a volta
         const POINT p = ConvertCoordFromPositionToPixel(P(la, lo)); const int r = (int)(m / 1852.0 * ppn + 0.5); if (p.x + r < gmX) return;
         for (int c = p.x - r > gmX ? (p.x - r - gmX) / gmW : 0; c <= (p.x + r - gmX) / gmW && c < GM_N; c++) { if (p.y - r < gmT[c]) gmT[c] = p.y - r; if (p.y + r > gmB[c]) gmB[c] = p.y + r; }
@@ -23,7 +23,7 @@
     // as janelas do proprio Ground Radar (as definicoes dele, gerais e do aeroporto): as nossas nao abrem por cima delas. So nas partes: no plugin completo essas janelas estao fechadas
     RECT grR[8]; bool grOn[8] = { false, false, false, false, false, false, false, false };
     void GrWins() {
-        for (int i = 0; i < 8; i++) grOn[i] = false; if (!ground || MA()) return; char p[340]; void *gr = GetModuleHandleA("GRplugin.dll"); if (!gr) return; int k = (int)GetModuleFileNameA((HANDLE)gr, p, 290); while (k > 0 && p[k - 1] != '\\') k--;
+        for (int i = 0; i < 8; i++) grOn[i] = false; if (!ground || (MA() && g_std)) return; char p[340]; void *gr = GetModuleHandleA("GRplugin.dll"); if (!gr) return; int k = (int)GetModuleFileNameA((HANDLE)gr, p, 290); while (k > 0 && p[k - 1] != '\\') k--;
         static const struct { const char *k; int s, on, w, h; } K[9] = { { "Window_METAR=", 0, 0, 310, 76 }, { "Window_QNH=", 1, 0, 110, 70 }, { "Window_APP=", 2, 1, 400, 200 }, { "Window_WindRose=", 3, 1, 226, 215 }, { "List_Arrival=", 4, 0, 230, 240 }, { "List_Stand=", 5, 0, 140, 330 }, { "List_Alerts=", 6, 0, 260, 120 }, { "List_Inbound=", 7, 1, 224, 240 }, { "List_Inbound_DefPos=", 7, -1, 224, 240 } };
         for (int f = 0; f < 2; f++) {
             MCpy(p + k, f ? "GRpluginSettingsLocal.txt" : "GRpluginSettings.txt", 40); HANDLE h = MRawOpen(p, false); if (!h) continue; const DWORD n = GetFileSize(h, 0); char *b = n < 400000 ? (char *)HeapAlloc(GetProcessHeap(), 0, n + 2) : 0; DWORD rd = 0; if (b) { ReadFile(h, b, n, &rd, 0); b[rd] = 0; } CloseHandle(h); if (!b) continue;
@@ -45,13 +45,18 @@
         for (int i = 0; i < 8; i++) if (grOn[i] && x < grR[i].right + 5 && x + w + 5 > grR[i].left && y < grR[i].bottom + 5 && y + h + 5 > grR[i].top) return false;
         for (int i = 0; i < gwN; i++) if (x < gwR[i].right + 5 && x + w + 5 > gwR[i].left && y < gwR[i].bottom + 5 && y + h + 5 > gwR[i].top) return false; return true;
     }
-    void GwPut(int x, int y, int w, int h) { if (gwN < 6) gwR[gwN++] = mkrect(x, y, x + w, y + h); }
+    void GwPut(int x, int y, int w, int h) { if (gwN < 8) gwR[gwN++] = mkrect(x, y, x + w, y + h); }
     bool GwFind(int w, int h, int ax, int ay, int &x, int &y, int st = 6) {   // o sitio livre mais perto de (ax, ay)
         RECT ra = GetRadarArea(); const int X = ra.right - 3 - w, Y = ra.bottom - 3 - h; int best = -1;
         for (int b = Y; b >= GwTop(); b -= st) for (int a = X; a >= ra.left + 3; a -= st) { const int d = (a > ax ? a - ax : ax - a) + (b > ay ? b - ay : ay - b); if ((best < 0 || d < best) && GwFree(a, b, w, h)) { best = d; x = a; y = b; } } return best >= 0;
     }
+    DWORD gvAt = 0; POINT gvA = { 0, 0 }, gvB = { 0, 0 };
     void SqPlace() {
         RECT ra = GetRadarArea(); if (ra.right - ra.left < 900 || ra.bottom - ra.top < 500) return; if (ground && X(MX_MOU) && vwSt < 2 && ++gwWait < 60) { RequestRefresh(); return; }   // primeiro o mapa vai para o sitio dele
+        if (!X(MX_MOU)) {                                                 // o Ground Radar ainda pode mudar a vista ao abrir: espera que ela pare
+            const POINT a = ConvertCoordFromPositionToPixel(P(THR10_LA, THR10_LO)), b = ConvertCoordFromPositionToPixel(P(THR28_LA, THR28_LO)); const DWORD now = Nz(GetTickCount());
+            if (!gvAt || a.x != gvA.x || a.y != gvA.y || b.x != gvB.x || b.y != gvB.y) { gvA = a; gvB = b; gvAt = now; } if (now - gvAt < 1500) { RequestRefresh(); return; }
+        }
         GmScan(); GrWins(); gwN = 0; SqMax(); const int R = ra.right - 3, B = ra.bottom - 3; int x, y, ux, uy, h = SeqHeight(); ArSpot(ux, uy);
         // 1) DEP / ARR List e temporizador: ficam onde estao, se nao taparem nada
         bool ok = !tOn || GwFree(tx, ty, TM_W, h); if (ok && tOn) GwPut(tx, ty, TM_W, h); ok = ok && (!aOn || GwFree(ux, uy, AR_W, h)); if (ok && aOn) GwPut(ux, uy, AR_W, h);
@@ -68,6 +73,8 @@
             for (;;) { const int w = SB_W * k / 100, H = (SB_T + 10 + (a + b) * SB_P) * k / 100; f = GwFind(w, H, E - w, aOn ? uy : tOn ? ty : B - H, x, y); if (f) break; if (b > 6) b--; else if (a > 3) a--; else if (k > 80) k -= 5; else { x = E - w; y = B - H; break; } }
             if (x < ra.left) x = ra.left; sx = x; sy = y; g_sqk = g_sqe = k; g_sqA = a; g_sqB = b; GwPut(x, y, SB_W * k / 100, (SB_T + 10 + (a + b) * SB_P) * k / 100); SaveInt("LFR_S_x", sx); SaveInt("LFR_S_y", sy); SaveInt("LFR_S_qk", g_sqk); SaveInt("LFR_S_qa", g_sqA); SaveInt("LFR_S_qb", g_sqB);
         }
+        if (slOn) { if (!GwFree(slx, sly, 306, 240) && GwFind(306, 240, slx, sly, x, y)) { slx = x; sly = y; SaveInt("LFR_SL_x", slx); SaveInt("LFR_SL_y", sly); } GwPut(slx, sly, 306, 240); }
+        if (pOn) { if (!GwFree(px, py, 170, 60) && GwFind(170, 60, px, py, x, y)) { px = x; py = y; SaveInt("LFR_P_x", px); SaveInt("LFR_P_y", py); } GwPut(px, py, 170, 60); }
         // 3) janela APP: fica como esta, ou a maior que couber, com a mesma vista
         if (ground && apOn && g_faro && M(MD_APPW) && !GwFree(apx, apy, apw, ApH())) {
             int k = ApH() * 100 / (apw > 0 ? apw : 1); if (k < 42) k = 42; if (k > 62) k = 62; bool f = false;

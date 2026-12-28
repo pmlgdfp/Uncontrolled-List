@@ -91,6 +91,10 @@ static void LoadStands() {
                 int q = 0; const char *s = p + 11;
                 while (*s && *s != ':' && *s != '\r' && *s != '\n' && q < 7) cur->name[q++] = *s++;
                 cur->name[q] = 0;
+                if (*s == ':') {                                        // o formato com o centro e o raio (STAND:LPFR:201:N037...:W007...:20): fica com oito lados
+                    const char *b = s + 1; while (*b && *b != ':' && *b != '\n') b++; const char *r = *b == ':' ? b + 1 : b; while (*r && *r != ':' && *r != '\n') r++; int m = 0; if (*r == ':') for (r++; *r >= '0' && *r <= '9'; r++) m = m * 10 + (*r - '0');
+                    if (m > 2 && m < 200) { const double la = parseCoord(s + 1), lo = parseCoord(b + 1), co = sind(90.0 - la); for (int i = 0; i < 8; i++) { const double g = 22.5 + 45.0 * i; cur->la[i] = la + m * 1.05 * sind(90.0 - g) / 111132.0; cur->lo[i] = lo + m * 1.05 * sind(g) / 111132.0 / (co > 0.1 ? co : 0.1); } cur->n = 8; }
+                }
             }
         } else if (istarts(p, "STAND:")) cur = 0;
         else if (cur && istarts(p, "WINGSPAN:")) {   // envergadura maxima (m)
