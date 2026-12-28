@@ -5,15 +5,15 @@
 //      DEP = tempo desde o inicio da corrida de descolagem
 // Commands: .LFRPOS (active positions)   .LFRTIMER or .LFRTEMPO (ARR/DEP timer)
 //           .LFRTIMER 180 (scale up to 180 s)
-#include "mini_win.h"
-#define LFR_NAME g_mdName                                              // "LPPC Tools" ou o nome da parte (mod199.h); o nome interno (CPlugIn) e o mesmo
+#include "core/win32.h"
+#define LFR_NAME g_mdName                                              // "LPPC Tools" ou o nome da parte (core/parts.h); o nome interno (CPlugIn) e o mesmo
 #include "EuroScopePlugIn.h"
-#include "font_data.h"
-#include "font_list.h"
-#include "font_lu.h"
-#include "font_zn.h"
-#include "font_rd.h"
-#include "mod199.h"
+#include "data/font_windows.h"
+#include "data/font_lists.h"
+#include "data/font_areas.h"
+#include "data/font_areas_zoom.h"
+#include "data/font_labels.h"
+#include "core/parts.h"
 using namespace EuroScopePlugIn;
 
 // ------------------------------------------------------------------ utilitarios
@@ -145,31 +145,31 @@ static void ProcReal(char *d, int mx) {
     }
 }
 static const char *ProcName(const char *s) { char *d = (char *)ProcBase(s); ProcReal(d, 16); return d; }
-#include "seq.h"
+#include "tower/sequence.h"
 static int g_scaleMax = 180;   // v172: 0 a 180 s, de 10 em 10 (tem de ter os 40, 60 e 120)
-#include "traf135.h"
-#include "glob100.h"
-static void LfrSay(CPlugIn *pl, const char *h, const char *s, const char *m, bool a, bool b, bool c, bool d, bool e);   // msg141.h
-#include "slot108.h"
-#include "appmap.h"
-#include "upd115.h"
-#include "wx116.h"
-#include "kv190.h"
-#include "route137.h"
-#include "jan138.h"
-#include "sel140.h"
-#include "cp139.h"
-#include "ac143.h"
-#include "map143.h"
-#include "sen199.h"
-#include "tsf144.h"
-#include "stca187.h"
-#include "tag177.h"
-#include "term116.h"
+#include "traffic/beyond_range.h"
+#include "core/globals.h"
+static void LfrSay(CPlugIn *pl, const char *h, const char *s, const char *m, bool a, bool b, bool c, bool d, bool e);   // windows/messages.h
+#include "tower/slots.h"
+#include "data/app_map.h"
+#include "setup/map_updates.h"
+#include "windows/weather.h"
+#include "core/shared_values.h"
+#include "routes/route.h"
+#include "core/window_positions.h"
+#include "core/version.h"
+#include "labels/cpdlc_state.h"
+#include "labels/aircraft.h"
+#include "map/topsky_map.h"
+#include "windows/sensors.h"
+#include "map/area_numbers.h"
+#include "alerts/conflict.h"
+#include "labels/label_layout.h"
+#include "traffic/landed.h"
 
 class CLfrScreen; void AptCmd(CPlugIn *pl, const char *q);
 static CLfrScreen *g_screens[24];
-static CLfrScreen *g_panScr = 0, *g_rScr = 0; static bool g_panOn = false, g_rUp = false, g_rBg = false;   // rato (mouse133.h)
+static CLfrScreen *g_panScr = 0, *g_rScr = 0; static bool g_panOn = false, g_rUp = false, g_rBg = false;   // rato (controls/mouse.h)
 static HWND g_rWnd = 0; static POINT g_rDn;   // direito carregado em cima do radar: o mapa nao anda (v136)
 static CLfrScreen *g_lScr = 0; static int g_lSt = 0; static POINT g_lPt; static COLORREF g_lPix[9];               // esquerdo: em cima de uma janela? (ver o duplo clique)
 static int g_rSt = 0; static POINT g_rPt; static DWORD g_rTick = 0; static COLORREF g_rPix[9];
@@ -178,34 +178,35 @@ static void RadarMenuGo() {   // tecla F24 = Radar Menu (TopSkySettingsLocal.txt
     g_rScr = 0; g_rSt = 0;
 }
 static CLfrScreen *g_zoomScr = 0; static DWORD g_zoomTick = 0; static HHOOK g_hook = 0;
-static HHOOK g_roHk = 0; static DWORD g_ownPop = 0; static RECT RoOwn(RECT r) { g_ownPop = GetTickCount() | 1; return r; }   // v204: uma lista aberta por este plugin (roda204.h)
+static HHOOK g_roHk = 0; static DWORD g_ownPop = 0; static RECT RoOwn(RECT r) { g_ownPop = GetTickCount() | 1; return r; }   // v204: uma lista aberta por este plugin (controls/list_wheel.h)
 #define OpenPopupList(a, b, c) OpenPopupList(RoOwn(a), b, c)
 static void RoCheck(bool last);
 static LRESULT __stdcall LfrMouseProc(int code, WPARAM wp, LPARAM lp);
 static void RefreshAllLfr();
 
-#include "msg141.h"
-#include "prim208.h"
-#include "bar144.h"
-#include "star156.h"
-#include "link158.h"
-#include "inst162.h"
-#include "exp174.h"
-#include "vfr193.h"
-#include "traj182.h"
-#include "dir185.h"
-#include "hook182.h"
-#include "cf188.h"
-#include "cs192.h"
-#include "atis188.h"
-#include "auto182.h"
-#include "entra190.h"
-#include "cmd181.h"
-#include "ent196.h"
-#include "setup197.h"
-#include "gnd209.h"
-#include "rwy201.h"
-#include "dep210.h"
+#include "windows/messages.h"
+#include "core/primary_frequency.h"
+#include "windows/full_screen.h"
+#include "routes/star_points.h"
+#include "labels/always_callsign.h"
+#include "core/aircraft_speed.h"
+#include "core/export.h"
+#include "routes/vfr.h"
+#include "routes/prediction.h"
+#include "routes/directs.h"
+#include "core/topsky_hooks.h"
+#include "alerts/conflict_all.h"
+#include "labels/callsign_star.h"
+#include "windows/atis.h"
+#include "lists/auto_clearance.h"
+#include "setup/startup.h"
+#include "core/local_server.h"
+#include "labels/entry_triangle.h"
+#include "setup/first_run.h"
+#include "setup/vacc_files.h"
+#include "tower/runway_state.h"
+#include "tower/dep_sequence.h"
+#include "tower/strip_areas.h"
 static bool SqArrEta(CPlugIn *pl, const char *cs, char *out) {   // hora prevista de aterragem (UTC, hhmm)
     CRadarTarget rt = pl->RadarTargetSelect(cs);
     if (!rt.IsValid()) return false;
@@ -221,12 +222,12 @@ static bool SqArrEta(CPlugIn *pl, const char *cs, char *out) {   // hora previst
     out[2] = (char)('0' + (m % 60) / 10); out[3] = (char)('0' + m % 10); out[4] = 0;
     return true;
 }
-static void SyIn(CPlugIn *pl, const char *s);                          // sync187.h
-static CLfrScreen *g_s2Scr = 0; static int g_lstMenu = -1; static void ScFnGo(int id, const char *s);   // sec143.h, lst176.h
+static void SyIn(CPlugIn *pl, const char *s);                          // tower/strip_sync.h
+static CLfrScreen *g_s2Scr = 0; static int g_lstMenu = -1; static void ScFnGo(int id, const char *s);   // map/second_radar.h, lists/list_style.h
 
 // ------------------------------------------------------------------ plugin
 static DWORD g_lastFnTick = 0; static int g_lastFnId = 0;
-#include "appm203.h"
+#include "map/app_menus.h"
 static void HandleFn(CPlugIn *pl, int FunctionId, const char *sItemString, RECT Area) {
     if (FunctionId >= 7111 && FunctionId <= 7114) {   // stand de uma partida (Departure List, coluna STD)
         if (!g_depEditCs[0]) return;
@@ -275,7 +276,7 @@ static void HandleFn(CPlugIn *pl, int FunctionId, const char *sItemString, RECT 
         DWORD now = GetTickCount(); if (FunctionId == g_lastFnId && now - g_lastFnTick < 250) return;
         g_lastFnId = FunctionId; g_lastFnTick = now; ScFnGo(FunctionId, sItemString ? sItemString : ""); return;
     }
-    if (FunctionId >= 7210 && FunctionId <= 7214) {   // menus da janela APP (appm203.h)
+    if (FunctionId >= 7210 && FunctionId <= 7214) {   // menus da janela APP (map/app_menus.h)
         DWORD now = GetTickCount(); if (FunctionId == g_lastFnId && now - g_lastFnTick < 250) return;
         g_lastFnId = FunctionId; g_lastFnTick = now; ApFn(pl, FunctionId, sItemString, Area); return;
     }
@@ -323,7 +324,7 @@ public:
         g_hook = SetWindowsHookExA(WH_MOUSE, LfrMouseProc, NULL, GetCurrentThreadId());   // roda do rato no radar de solo
         g_kHook = SetWindowsHookExA(WH_KEYBOARD, LfrKeyProc, NULL, GetCurrentThreadId());  // F11: ecra inteiro
         g_msgPl = this; if (!g_barT && (X(MX_KEY | MX_BAR) || M(MD_MSG))) g_barT = SetTimer(0, 0, 120, BarTimer); { int v = MA() ? 0 : 1; JanGet(false, "LFR_BAR", v); g_barOn = v == 0; v = 1; JanGet(false, "LFR_AUTO", v); g_auOn = v != 0; v = 1; JanGet(false, "LFR_SYNC", v); g_syOn = v != 0; v = 1; JanGet(false, "LFR_STCA", v); g_cfOn = v != 0; }
-        if (MA()) LfrSay(this, "Message", LFR_NAME, "Loaded (build 213). F11 = full screen. .LFRHELP = list of commands.", true, false, false, false, false); else LfrSay(this, "Message", LFR_NAME, "Loaded.", true, false, false, false, false);
+        if (MA()) LfrSay(this, "Message", LFR_NAME, "Loaded (build 216). F11 = full screen. .LFRHELP = list of commands.", true, false, false, false, false); else LfrSay(this, "Message", LFR_NAME, "Loaded.", true, false, false, false, false);
         if (MA()) LfrSay(this, "Message", LFR_NAME, hFont ? "Radar font loaded (applies to labels after EuroScope restart)" : "Radar font could not be loaded",
                            true, false, false, false, false);
         if (X(MX_TSF)) TsFonts(); if (MA() && g_std) { PrfHeal(this); SpStart(); PrfAll(this); SuStart(); } if (!MA() && M(MD_TMA)) SuStartT(); if (!MA() && X(MX_GND)) GfStart();
@@ -406,7 +407,7 @@ public:
         if (g_panScr == this) { g_panScr = 0; g_panOn = false; } if (g_rScr == this) g_rScr = 0; if (g_lScr == this) g_lScr = 0;
     }
     virtual void OnAsrContentToBeClosed(void) { delete this; }
-    void ModOn(int m) {                                                 // partes que chegaram de outra DLL (mod199.h)
+    void ModOn(int m) {                                                 // partes que chegaram de outra DLL (core/parts.h)
         const auto sv = [&](const char *n) { int v = 1; JanGet(ground, n, v); return v != 0; };   // o que se fechou fica fechado
         for (int i = 0; i < LW_N; i++) if (!ground && (m & 1 << i)) { char n[] = "LFR_W0_on"; n[5] = (char)('0' + i); lw[i].on = sv(n); } if (m & MD_TIM) tOn = sv("LFR_T_on"); if (m & MD_SEQ) { sOn = sv("LFR_S_on"); kOn = ground && sv("LFR_K_on"); } if (m & MD_ARR) aOn = sv("LFR_AR_on"); if (!ground) { if (m & MD_S2) s2On = true; if (m & MD_MSG) gOn = true; if (m & MD_NOT) nbOn = true; } if (m & MD_POS) pOn = true; if (m & MD_SLW) slOn = true;
     }
@@ -564,7 +565,7 @@ public:
         else if (ieq(sObjectId, "LFR_P_TITLE")) { px = Area.left; py = Area.top; if (Released) { SaveInt("LFR_P_x", px); SaveInt("LFR_P_y", py); } }
         else if (ieq(sObjectId, "LFR_A_TITLE")) { arX = Area.left < 0 ? 0 : Area.left; arY = Area.top < 0 ? 0 : Area.top; if (Released) { SaveInt("LFR_AR_x", arX); SaveInt("LFR_AR_y", arY); } }
         else if (ieq(sObjectId, "LFR_S_SIZE") || ieq(sObjectId, "LFR_T_SIZE")) {
-            if (sObjectId[4] == 'S') { const int k = (Area.right - sx) * 100 / SB_W; g_sqk = g_sqe = k < 70 ? 70 : k > 220 ? 220 : k; const int n = (Area.bottom - sy - Qk(SB_T) - 3 + Qk(SB_P) / 2) / Qk(SB_P) - g_sqA - 1; g_sqB = n < 2 ? 2 : n > 20 ? 20 : n; if (Released) { SaveInt("LFR_S_qk", g_sqk); SaveInt("LFR_S_qb", g_sqB); PkApart(); } RefreshAllLfr(); return; }   // para o lado, o tamanho; para baixo, quantas calhas cabem
+            if (sObjectId[4] == 'S') { const int k = (Area.right - sx) * 100 / SB_W; g_sqk = g_sqe = k < 70 ? 70 : k > 220 ? 220 : k; const int n = (Area.bottom - sy - Qk(SB_T) - 3 - Qk(SB_R) + Qk(SB_P) / 2) / Qk(SB_P) - g_sqA; g_sqB = n < 2 ? 2 : n > 20 ? 20 : n; if (Released) { SaveInt("LFR_S_qk", g_sqk); SaveInt("LFR_S_qb", g_sqB); PkApart(); } RefreshAllLfr(); return; }   // para o lado, o tamanho; para baixo, quantas calhas cabem
             const int k = (Area.right - tx) * 100 / TM_WB; g_sk = k < 80 ? 80 : k > 220 ? 220 : k; SqMax();
             if (Released) { int ux, uy; ArSpot(ux, uy); const bool ov = (tOn && sOn && tx < sx + SqW() && sx < tx + TM_W) || (aOn && tOn && ux < tx + TM_W && tx < ux + AR_W) || (aOn && sOn && ux < sx + SqW() && sx < ux + AR_W); RECT ra = GetRadarArea(); if (ov || (tOn && tx + TM_W > ra.right) || ty + SeqHeight() > ra.bottom) SqPlace(); else SaveInt("LFR_S_k", g_sk); }
         }
@@ -608,12 +609,12 @@ public:
         else if (ieq(sObjectId, "LFR_A_CLOSE")) { aOn = false; SaveInt("LFR_AR_on", 0); }
         else if (istarts(sObjectId, "W:") || istarts(sObjectId, "T:")) {   // caixa (E/W/L...) ou stand: escrever
             int sd, ix;
-            if (sObjectId[0] == 'W' && (ix = PkFind(sObjectId + 2)) >= 0) { if (Button == BUTTON_RIGHT) { g_pk[ix].box[0] = 0; BoxEnd(); } else BoxStart(g_pk[ix].cs); }   // DEP Sequence
-            else if (SeqFind(sObjectId + 2, sd, ix)) {
+            if (sObjectId[0] == 'W' && (ix = PkFind(sObjectId + 2)) >= 0) { if (!(g_may & AR_PK)) {} else if (Button == BUTTON_RIGHT) { g_pk[ix].box[0] = 0; BoxEnd(); PkMark(); } else BoxStart(g_pk[ix].cs); }   // DEP Sequence
+            else if (SeqFind(sObjectId + 2, sd, ix) && SqEdit(sd)) {
                 Strip &st = sd ? g_below[ix] : g_above[ix];
                 if (Button == BUTTON_RIGHT && sObjectId[0] == 'W') { st.box[0] = 0; BoxEnd(); SyMark(); }
                 else if (sObjectId[0] == 'W') {
-                    BoxStart(st.cs);                                   // escreve-se logo no teclado (box159.h)
+                    BoxStart(st.cs);                                   // escreve-se logo no teclado (tower/strip_letter.h)
                 } else {   // stand: lista como a do Ground Radar (AUTO / escolher a mao das livres)
                     scpy(g_editCs, st.cs, 12);
                     CPlugIn *pl = GetPlugIn();
@@ -636,7 +637,7 @@ public:
             CFlightPlan f = GetPlugIn()->FlightPlanSelect(sObjectId + 2); if (f.IsValid()) { GetPlugIn()->SetASELAircraft(f); RcPick(sObjectId + 2); }
         } else if (istarts(sObjectId, "S:") && Button == BUTTON_RIGHT) {   // tirar a fita
             int sd, ix;
-            if (SeqFind(sObjectId + 2, sd, ix)) {
+            if (SeqFind(sObjectId + 2, sd, ix) && SqEdit(sd)) {
                 CFlightPlan f = GetPlugIn()->FlightPlanSelect(sObjectId + 2);
                 SeqTake(sd, ix); DoDismiss(sObjectId + 2, f.IsValid() ? f.GetGroundState() : "", true); SyMark();
             }
@@ -709,7 +710,7 @@ public:
     double PxNm() { POINT p = ConvertCoordFromPositionToPixel(P(g_faro ? 37.0 : ARP_LA, g_faro ? -8.0 : ARP_LO)), q = ConvertCoordFromPositionToPixel(P(g_faro ? 39.0 : ARP_LA + 2, g_faro ? -8.0 : ARP_LO)); double x = p.x - q.x, y = p.y - q.y; return TrfSqrt(x * x + y * y) / 120.0; }
     virtual void OnRefresh(HDC hDC, int Phase) {
         const bool all = MA(); if (X(MX_MOU) && ground && Phase == REFRESH_PHASE_BEFORE_TAGS) { ZoomCheck(); VwCheck(); g_zoomScr = this; g_zoomTick = GetTickCount(); }
-        if (X(MX_TSF) && !ground) {                          // numeros das restricoes ao tamanho do zoom (tsf144.h)
+        if (X(MX_TSF) && !ground) {                          // numeros das restricoes ao tamanho do zoom (map/area_numbers.h)
             const bool nw = TsHook(); g_tsS = PxNm(); if (nw || (g_tsIat && g_tsUsed > 0 && ZnPx(g_tsS) != ZnPx(g_tsUsed))) { g_tsUsed = g_tsS; RefreshMapContent(); RequestRefresh(); }
         }
         if (Phase == REFRESH_PHASE_BEFORE_TAGS) { RoCheck(true); rfTick = Nz(GetTickCount()); if (X(MX_MOU)) PanCheck(); }
@@ -843,7 +844,7 @@ public:
         m %= 1440; if (m < 0) m += 1440;
         o[0] = (char)('0' + m / 600); o[1] = (char)('0' + (m / 60) % 10); o[2] = (char)('0' + (m % 60) / 10); o[3] = (char)('0' + m % 10); o[4] = 0;
     }
-#include "arr196.h"
+#include "tower/dep_arr_list.h"
     void DrawArrList(HDC dc) {
         CPlugIn *pl = GetPlugIn();
         CPosition t10 = P(THR10_LA, THR10_LO), t28 = P(THR28_LA, THR28_LO);
@@ -897,9 +898,9 @@ public:
     // -------------------------------------------------------------- lista de sequencia (fitas)
     // cada fita: calha azul (partida) ou amarela (chegada), papel claro,
     // indicativo grande e colunas separadas: tipo, destino/origem, stand, SID/STAR, pista, nivel, squawk, hora
-#include "strip195.h"
-#include "gfit202.h"
-#include "dep210w.h"
+#include "tower/rwy_sequence.h"
+#include "tower/window_fit.h"
+#include "tower/dep_sequence_window.h"
 
     // -------------------------------------------------------------- v207: janela das slots: capacidade, ocupacao das proximas 2 horas e as partidas
     void DrawSlots(HDC dc) {
@@ -918,7 +919,7 @@ public:
     // -------------------------------------------------------------- janela Posicoes Ativas
     void DrawPositions(HDC dc) {
         PosItem it[64]; int n = 0; static struct { char cs[16]; DWORD t; } sn[48]; const DWORD now = GetTickCount();   // sn: quem o EuroScope viu ha pouco (se desapareceu, desligou-se)
-        CPlugIn *pl = GetPlugIn(); const auto nm = [](const char *c) { return TmaCs(c) ? "LPFR_TMA" : c; }; const auto has = [&](const char *c) { for (int i = 0; i < n; i++) if (ieq(it[i].cs, c)) return true; return false; };
+        CPlugIn *pl = GetPlugIn(); const auto nm = [](const char *c) { return c; }; const auto has = [&](const char *c) { for (int i = 0; i < n; i++) if (ieq(it[i].cs, c)) return true; return false; };
         CController me = pl->ControllerMyself(); const char *mc = me.IsValid() && pl->GetConnectionType() != CONNECTION_TYPE_NO ? me.GetCallsign() : 0;
         if (mc && *mc && !isAtis(mc) && (me.IsController() || PosCs(mc))) {      // v207: a propria aparece logo que se liga; sem frequencia primaria escolhida no EuroScope, a frequencia fica a tracos
             const double f = me.GetPrimaryFrequency(); scpy(it[n].cs, nm(mc), 20); if (f > 117.9 && f < 137.0) fmt_freq(f, it[n].fq); else scpy(it[n].fq, "---.---", 12); n++; }
@@ -1073,17 +1074,17 @@ public:
         SelectObject(dc, old); DeleteObject(fT); DeleteObject(fH); DeleteObject(fC); DeleteObject(fS);
     }
 
-#include "mouse133.h"
-#include "trafd143.h"
-#include "cpd139.h"
-#include "ui127.h"
-#include "win100.h"
-#include "lst176.h"
-#include "app112.h"
-#include "atisw188.h"
-#include "box116.h"
-#include "msgw141.h"
-#include "sec143.h"
+#include "controls/mouse.h"
+#include "traffic/drawing.h"
+#include "labels/cpdlc_frame.h"
+#include "core/window_style.h"
+#include "lists/list_windows.h"
+#include "lists/list_style.h"
+#include "map/app_window.h"
+#include "windows/atis_window.h"
+#include "windows/metar_notam_boxes.h"
+#include "windows/message_window.h"
+#include "map/second_radar.h"
 };
 
 // ecra do radar que esta debaixo do rato (h = janela do EuroScope, c = ponto dentro dela)
@@ -1100,8 +1101,8 @@ static CLfrScreen *ScrAt(HWND h, POINT spt, POINT &c) {
     }
     return b;
 }
-#include "vec182.h"
-#include "sync187.h"
+#include "routes/vectors.h"
+#include "tower/strip_sync.h"
 static bool Moved(POINT a, POINT b, int d) { int x = a.x - b.x, y = a.y - b.y; return x > d || x < -d || y > d || y < -d; }
 // true = a mensagem ja foi tratada aqui
 static bool MouseReal(WPARAM wp, MOUSEHOOKSTRUCTEX *m) {
@@ -1142,9 +1143,9 @@ static bool MouseReal(WPARAM wp, MOUSEHOOKSTRUCTEX *m) {
     }
     return false;
 }
-#include "roda204.h"
+#include "controls/list_wheel.h"
 static LRESULT __stdcall LfrMouseProc(int code, WPARAM wp, LPARAM lp) {
-    if (code == 0 && (wp == 0x0201 || wp == 0x0203 || wp == 0x0204 || wp == 0x0206 || wp == WM_MOUSEWHEEL)) {   // v204: listas abertas do EuroScope (roda204.h)
+    if (code == 0 && (wp == 0x0201 || wp == 0x0203 || wp == 0x0204 || wp == 0x0206 || wp == WM_MOUSEWHEEL)) {   // v204: listas abertas do EuroScope (controls/list_wheel.h)
         MOUSEHOOKSTRUCTEX *m = (MOUSEHOOKSTRUCTEX *)lp; POINT c; HWND h = wp == WM_MOUSEWHEEL ? WindowFromPoint(m->pt) : m->hwnd; CLfrScreen *s = h ? ScrAt(h, m->pt, c) : 0;
         if (s && wp != WM_MOUSEWHEEL) RoClick(h, c); else if (s && RoWheel(h, s, c, (short)((m->mouseData >> 16) & 0xffff))) return CallNextHookEx(g_hook, code, wp, lp);
     }
@@ -1193,7 +1194,7 @@ static void QTag(CPlugIn *pl, CFlightPlan &fp, CRadarTarget &t, int code, char *
     if (col && rgb) { *col = TAG_COLOR_RGB_DEFINED; *rgb = CLfrScreen::AcCol(st, CLfrScreen::AcInf(fd.GetDestination(), fd.GetRoute())); }
 }
 
-// v185: campos do TopSky (hook182.h). NPT 233 / 234 e AHDG 166 / 167 (campo ativo / etiqueta): so mudam quando ha um direto que ele nao sabe, ou que ja passou. DIAS 405 / 253 e DMACH 404: so quando nao tem valor
+// v185: campos do TopSky (core/topsky_hooks.h). NPT 233 / 234 e AHDG 166 / 167 (campo ativo / etiqueta): so mudam quando ha um direto que ele nao sabe, ou que ja passou. DIAS 405 / 253 e DMACH 404: so quando nao tem valor
 static void TsTagFix(void *fv, void *rv, int code, char *s, int *col, COLORREF *rgb) {
     CFlightPlan f; CRadarTarget t; *(void **)&f = fv; *(void **)&t = rv; if (!s || !f.IsValid() || !t.IsValid()) return; CRadarTargetPositionData p = t.GetPosition(); if (!p.IsValid() || p.GetReportedGS() < 40) return;
     const int st = f.GetState(); const bool un = code == 234 || code == 167 || code == 253; bool add = false; if (un && st == FLIGHT_PLAN_STATE_NON_CONCERNED) return;
@@ -1209,7 +1210,7 @@ cor:;
     if (add && col && rgb) { CFlightPlanData fd = f.GetFlightPlanData(); *col = TAG_COLOR_RGB_DEFINED; *rgb = CLfrScreen::AcCol(st, CLfrScreen::AcInf(fd.GetDestination(), fd.GetRoute())); }
 }
 
-// v187: campos do TopSky na etiqueta: 270 a 275, 10011 e 10012 = SID e STAR (nomes do AIP); 22 = indicativo, 72 / 78 = 1.o campo da linha de cima (vazio), ver stca187.h
+// v187: campos do TopSky na etiqueta: 270 a 275, 10011 e 10012 = SID e STAR (nomes do AIP); 22 = indicativo, 72 / 78 = 1.o campo da linha de cima (vazio), ver alerts/conflict.h
 static void StTag(void *p, void *fv, void *rv, int code, int td, char *s, int *col, COLORREF *rgb) {
     if (s && code >= 270) { ProcReal(s, 16); return; }
     CFlightPlan f; *(void **)&f = fv; if (!s || !col || !rgb || !f.IsValid()) return; const char *cs = f.GetCallsign();
@@ -1222,7 +1223,7 @@ static void VfTag(void *fv, int code, int *col, COLORREF *rgb) {
     CFlightPlan f; *(void **)&f = fv; if (!f.IsValid()) return; if (code == 22) VsDraw(f.GetCallsign()); if (!col || !rgb || !VfIs(f)) return;
     if (*col == TAG_COLOR_RGB_DEFINED && (*rgb & 255) > 200 && ((*rgb >> 16) & 255) < 130) return; *col = TAG_COLOR_RGB_DEFINED; *rgb = CLfrScreen::VfrCol();
 }
-#include "evtag196.h"
+#include "labels/level_fields.h"
 void CLfrPlugin::UpdateDepartures() {
     DWORD now = GetTickCount();
     CPosition t10 = P(THR10_LA, THR10_LO), t28 = P(THR28_LA, THR28_LO);

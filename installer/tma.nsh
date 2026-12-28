@@ -7,7 +7,7 @@ Section
   SetOutPath "$PLUGINSDIR"
   File "${KIT}\LPFR-TMA.exe"
   ExecWait '"$PLUGINSDIR\LPFR-TMA.exe" add "$INSTDIR"' $0
-  DetailPrint "LPFR_TMA: $0"
+  DetailPrint "LPFR_U_APP: $0"
   SetOutPath "$TEMP"
   ${If} $0 = 2
     MessageBox MB_ICONSTOP "$(T2)" ${SDOK}

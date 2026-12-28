@@ -1,5 +1,5 @@
 // Runtime minimo (sem CRT) para o plugin LPFR.
-#include "mini_win.h"
+#include "core/win32.h"
 
 extern "C" {
 int _fltused = 0;
