@@ -1,7 +1,7 @@
 // ======================================================================
 //  v209: linhas que certas partes precisam nos ficheiros da vACC, quando andam sem o pacote completo (nele ja la estao). Escrevem-se uma vez, so se faltarem:
 //   . Ground Traffic Filter: uma zona sem radar por cima de cada aeroporto no .ese (HOLE, ate 700 ft acima do chao). No chao o EuroScope deixa de mostrar o aviao no radar, assumido ou nao;
-//   . Radar Mouse, LPPC Airspace Plan e TopSky Fonts: linhas no TopSkySettingsLocal.txt, na pasta do TopSky.
+//   . Ground Traffic Filter, Radar Mouse, LPPC Airspace Plan e TopSky Fonts: linhas no TopSkySettingsLocal.txt, na pasta do TopSky.
 //  Cada parte escreve um bloco com o nome dela (NOME-START / NOME-END). O ficheiro que la estava fica guardado ao lado, com .before no fim do nome. O instalador rapido tira o bloco.
 // ======================================================================
 static volatile int g_gfSt = 0; static int g_gfN = 0;                      // 1 escrito, 2 ja la estava, 3 sem [RADAR], 4 nao deixa gravar, 5 sem ficheiros do sector
@@ -52,6 +52,7 @@ static void GfTick(CPlugIn *pl) {
 // ---- linhas do TopSkySettingsLocal.txt. O instalador rapido le daqui as mesmas (mkdist.py)
 struct LnP { int x; const char *n, *l; };
 static const LnP LN_P[] = {
+    { MX_GND, "GROUND-TRAFFIC-FILTER", "System_FPASD=0\r\n" },              // sem os avioes que o TopSky desenha so pelo plano de voo: apareciam no aeroporto antes de descolar
     { MX_MOU, "RADAR-MOUSE", "Shortcut_RadarMenu_Combo=0x00\r\nShortcut_RadarMenu=0x87\r\n" },
     { MX_AUP, "LPPC-AIRSPACE-PLAN", "HTTP_AUP_URL=.\\TopSkyAUP.txt\r\n" },
     { MX_TSF, "TOPSKY-FONTS", "Areas_Label_Font=Radar Areas\r\nAreas_Label_FontSize=14\r\nMaps_Font=Radar Sans\r\n" } };
@@ -60,7 +61,7 @@ static void LnTick(CPlugIn *pl) {                                          // um
     for (const LnP &q : LN_P) {
         if (!X(q.x) || (done & q.x)) continue; done |= q.x; DWORD n = 0; char *t = GfRead(p, n); bool all = true; for (const char *l = q.l; *l && all; l = SuEol(l) + 1) { char w[80]; int j = 0; while (l[j] && l[j] != '\r' && j < 79) { w[j] = l[j]; j++; } w[j] = 0; if (!t || !SuFind(t, w)) all = false; }
         if (!all) { char b[400]; int j = 0; const auto add = [&](const char *s) { while (*s && j < 390) b[j++] = *s++; }; add("//"); add(q.n); add("-START\r\n"); add(q.l); add("//"); add(q.n); add("-END\r\n"); const bool ok = GfWrite(p, "", 0, b, (DWORD)j, t ? t : "", n);
-            char m[160]; int i = 0; for (const ModName &a : g_modN) if (a.x == q.x) i = MCpy(m, a.n, 60); MCpy(m + i, ok ? " ready. Close and open EuroScope once." : ": Windows did not let it write in the TopSky folder. Open EuroScope once with right click > Run as administrator.", 158 - i); LfrSay(pl, "Message", LFR_NAME, m, true, true, !ok, false, false); }
+            char m[160]; int i = 0; for (const ModName &a : g_modN) if (a.x == q.x) i = MCpy(m, a.n, 60); MCpy(m + i, ok ? " ready. Close and open EuroScope once." : ": Windows did not let it write in the TopSky folder. Open EuroScope once with right click > Run as administrator.", 158 - i); if (!ok || q.x != MX_GND) LfrSay(pl, "Message", LFR_NAME, m, true, true, !ok, false, false); }   // o do chao diz ele (GfTick)
         if (t) HeapFree(GetProcessHeap(), 0, t);
     }
 }

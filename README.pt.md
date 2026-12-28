@@ -63,6 +63,10 @@ Está tudo na página do projeto, na pasta [`download`](download). Escolhe **um*
 1. Fecha o EuroScope.
 2. Copia **Uncontrolled-List.dll** para a pasta **Plugins** do pacote da tua vACC. Não mudes o nome do ficheiro: é o nome que diz ao plugin que parte tem de ligar.
 
+### A lista que lá estava
+
+O rápido e o instalador fecham a lista igual que o pacote da vACC abre. À mão, fecha-a tu no canto dela: o EuroScope lembra-se.
+
 ### Ligar o plugin no EuroScope
 
 Só no modo normal e à mão. O rápido já faz isto.

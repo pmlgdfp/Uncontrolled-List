@@ -1326,7 +1326,7 @@ void CLfrPlugin::OnTimer(int Counter) {
     if (X(MX_GND) && Counter % 2 == 0) TermUpdate(this);      // fim do voo na aterragem
     if (M(MD_SLOT) && Counter % 10 == 5) CtotWarn(this);       // aviso: janela do CTOT quase a acabar
     UpdateDepartures();
-    if (lp) { SpTick(); SuTick(this); } else { if (M(MD_TMA)) SuTick(this); if (X(MX_GND)) GfTick(this); if (!all && X(MX_MOU | MX_AUP | MX_TSF) && Counter % 4 == 3) LnTick(this); } if (M(MD_SEQ)) { SeqUpdate(this); bool op = false; for (int i = 0; i < 24; i++) if (g_screens[i] && g_screens[i]->sOn) op = true; RwTick(this, op); static int up = 0; if (g_dragCs[0] && !(GetKeyState(1) & 0x8000)) { if (++up > 2) { g_dragCs[0] = 0; g_dragScr = 0; up = 0; } } else up = 0; } if (all || M(MD_SEQ | MD_ATIS | MD_RTE | MD_APPS | MD_APPW | MD_SLW)) SyTick(this);
+    if (lp) { SpTick(); SuTick(this); } else { if (M(MD_TMA)) SuTick(this); if (X(MX_GND)) GfTick(this); if (!all && X(MX_GND | MX_MOU | MX_AUP | MX_TSF) && Counter % 4 == 3) LnTick(this); } if (M(MD_SEQ)) { SeqUpdate(this); bool op = false; for (int i = 0; i < 24; i++) if (g_screens[i] && g_screens[i]->sOn) op = true; RwTick(this, op); static int up = 0; if (g_dragCs[0] && !(GetKeyState(1) & 0x8000)) { if (++up > 2) { g_dragCs[0] = 0; g_dragScr = 0; up = 0; } } else up = 0; } if (all || M(MD_SEQ | MD_ATIS | MD_RTE | MD_APPS | MD_APPW | MD_SLW)) SyTick(this);
     if (X(MX_AUP) && (lp || !all)) AupTick(); if (M(MD_APPS)) ExTick(this, Counter);                       // dados para as janelas a parte
     for (int i = 0; i < 24; i++)
         if (g_screens[i] && (g_screens[i]->sOn || g_screens[i]->aOn) && !g_screens[i]->tOn) g_screens[i]->RequestRefresh();

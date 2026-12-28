@@ -63,6 +63,10 @@ Everything is on the project page, in the folder [`download`](download). Choose 
 1. Close EuroScope.
 2. Copy **Uncontrolled-List.dll** to the **Plugins** folder of the package of your vACC. Do not rename the file: the name tells the plug-in which part to switch on.
 
+### The list that was there
+
+The quick way and the installer close the same list that the package of the vACC opens. By hand, close it yourself in its corner: EuroScope remembers it.
+
 ### Loading the plug-in in EuroScope
 
 Only for the normal way and by hand. The quick way already does this.

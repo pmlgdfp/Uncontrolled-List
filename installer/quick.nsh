@@ -113,6 +113,9 @@ Function .onInit
 !ifdef EXTRA2
   File "/oname=$PLUGINSDIR\${EXTRA2}" "${SRC}\${EXTRA2}"
 !endif
+!ifdef EXTRA3
+  File "/oname=$PLUGINSDIR\${EXTRA3}" "${SRC}\${EXTRA3}"
+!endif
   open_:
   ExecWait '"$PLUGINSDIR\plugon.exe" running' $0
   ${If} $0 = 6

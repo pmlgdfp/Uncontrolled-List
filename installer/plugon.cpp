@@ -2,7 +2,9 @@
 //   plugon on|off|state "<file.dll>" "<EuroScope folder>" ...      every folder inside with a Plugins folder is a package
 //   plugon do|undo|done "<file.recipe>" "<EuroScope folder>" ...  the same for tools that are files and lines of settings. A plug-in with a .recipe next to it gets it too
 //   plugon running
-// A recipe: "block NAME", "file X.dll name.txt" (this file goes next to X.dll), "lines X.dll settings.txt" ... "end" (lines for the top of that file), "ese" (the plug-in itself writes a block in the .ese)
+// A recipe: "block NAME", "file X.dll name.txt" (this file goes next to X.dll), "lines X.dll settings.txt" ... "end" (lines for the top of that file), "ese" (the plug-in itself writes a block in the .ese),
+//   "tail X.dll settings.txt" ... "end" (lines for the bottom of that file: the ones that have [sections]), "each X.dll settings.txt main.txt" ... "end" (the same lines for every [airport] of main.txt, at the bottom),
+//   "swap General*.txt old line => new line" (in the EuroScope settings of the package), "made name" (a file of the package folder that somebody else makes; taken out with the rest), "only LPPC" (only in the package with this name)
 // exit code: 0 done (state: this same file is there and on in every profile)   1 nothing to do (state: not in all of them)   2 no package found
 //            3 the file is there, but no profile uses this package   5 cannot write   6 EuroScope is open   7 the complete plug-in is there and already has this tool
 #include <windows.h>
@@ -63,16 +65,25 @@ static int prf(const W &p, const W &root, const W &dll, int what) {
     if (at < 0) at = set; S o; if (at < 0) { o = t; if (!o.empty() && o.back() != '\n') o += nl; o += add; } else for (size_t i = 0; i < L.size(); i++) { o += L[i]; if ((int)i == at) { if (o.back() != '\n') o += nl; o += add; } } return wr(p, o) ? 0 : 5;
 }
 // ---- recipes
-struct Rc { S block; std::vector<std::pair<S, S>> files; struct L { S dll, file, text; }; std::vector<L> lines; bool ese = false, ok = false; W dir; };
+struct Rc { S block, only; std::vector<std::pair<S, S>> files; struct L { S dll, file, text, from; int kind; }; std::vector<L> lines; struct X { S mask, a, b; }; std::vector<X> swaps; std::vector<S> made; bool ese = false, ok = false; W dir; };
 static Rc recipe(const W &p) {
     Rc r; S t; if (!rd(p, t)) return r; r.dir = up(p); std::vector<S> v; for (size_t i = 0; i < t.size();) { size_t e = t.find('\n', i); if (e == S::npos) e = t.size(); size_t z = e; if (z > i && t[z - 1] == '\r') z--; v.push_back(t.substr(i, z - i)); i = e + 1; }
     for (size_t i = 0; i < v.size(); i++) {
         const size_t a = v[i].find(' '), b = a == S::npos ? a : v[i].find(' ', a + 1); const S k = v[i].substr(0, a), x = a == S::npos ? S() : v[i].substr(a + 1, b == S::npos ? S::npos : b - a - 1), y = b == S::npos ? S() : v[i].substr(b + 1);
-        if (k == "block") { r.block = x; r.ok = true; } else if (k == "file") r.files.push_back({ x, y }); else if (k == "ese") r.ese = true; else if (k == "lines") { Rc::L l; l.dll = x; l.file = y; while (++i < v.size() && v[i] != "end") l.text += v[i] + "\r\n"; r.lines.push_back(l); }
+        if (k == "block") { r.block = x; r.ok = true; } else if (k == "file") r.files.push_back({ x, y }); else if (k == "ese") r.ese = true; else if (k == "only") r.only = x; else if (k == "made") r.made.push_back(x); else if (k == "swap") { const size_t q = y.find(" => "); if (q != S::npos) r.swaps.push_back({ x, y.substr(0, q), y.substr(q + 4) }); }
+        else if (k == "lines" || k == "tail" || k == "each") { Rc::L l; l.kind = k == "lines" ? 0 : k == "tail" ? 1 : 2; l.dll = x; l.file = y; if (l.kind == 2) { const size_t q = y.find(' '); l.file = y.substr(0, q); if (q != S::npos) l.from = y.substr(q + 1); } while (++i < v.size() && v[i] != "end") l.text += v[i] + "\r\n"; r.lines.push_back(l); }
     } return r;
 }
+static const char KEEP[] = " (keep this block at the end of the file)";
 static bool cut(S &t, const S &a, const S &b) {                          // takes out the block, whole lines
-    const size_t i = t.find(a), j = i == S::npos ? i : t.find(b, i); if (j == S::npos) return false; size_t s = i; while (s && t[s - 1] != '\n') s--; size_t e = t.find('\n', j); e = e == S::npos ? t.size() : e + 1; t.erase(s, e - s); return true;
+    const size_t i = t.find(a), j = i == S::npos ? i : t.find(b, i); if (j == S::npos) return false; size_t s = i; while (s && t[s - 1] != '\n') s--; size_t e = t.find('\n', j); e = e == S::npos ? t.size() : e + 1;
+    if (!s && !t.compare(0, 3, "\xEF\xBB\xBF")) s = 3; if (!t.compare(i + a.size(), sizeof(KEEP) + 1, S(KEEP) + " +")) {   // the file did not end with a new line: take ours out too, or leave that to the block that comes next
+        if (e >= t.size()) { if (s >= 2) s -= 2; } else { const size_t q = t.find(KEEP, e); if (q != S::npos) t.insert(q + sizeof(KEEP) - 1, " +"); }
+    }
+    t.erase(s, e - s); return true;
+}
+static S perAirport(const W &main, const S &x) {                         // the lines, for every [ICAO] of the settings file
+    S t, o; if (!rd(main, t)) return o; std::vector<S> seen; for (size_t i = 0; i < t.size();) { size_t e = t.find('\n', i); if (e == S::npos) e = t.size(); if (t[i] == '[' && e - i >= 6 && t[i + 5] == ']') { const S a = t.substr(i, 6); bool h = false; for (const S &q : seen) if (q == a) h = true; if (!h) { seen.push_back(a); o += a + "\r\n" + x; } } i = e + 1; } return o;
 }
 // what: 1 do, 0 undo, 2 look. Counts what changed, what failed and what is missing
 static void cook(const Rc &r, const W &pack, const W &root, int what, int &done, int &bad, int &miss, int &have) {
@@ -83,15 +94,29 @@ static void cook(const Rc &r, const W &pack, const W &root, int what, int &done,
         else if (is_ && o == n) { if (is(k)) { if (MoveFileExW(k.c_str(), p.c_str(), MOVEFILE_REPLACE_EXISTING)) done++; else bad++; } else if (DeleteFileW(p.c_str())) done++; else bad++; }
     }
     for (const auto &q : r.lines) for (const W &d : at(q.dll)) {
-        const W p = d + L"\\" + wide(q.file); S o; rd(p, o); const S a = "//" + r.block + "-START", b = "//" + r.block + "-END", blk = a + "\r\n" + q.text + b + "\r\n"; const bool h = o.find(blk) != S::npos;
-        if (what == 2) { if (h) have++; else miss++; continue; } if (what == 1 && h) continue; S n = o; const bool c = cut(n, a, b); if (what == 0 && !c) continue; if (what == 1) n = blk + n; if (n.empty() && what == 0 ? DeleteFileW(p.c_str()) != 0 : wr(p, n)) done++; else bad++;
+        const W p = d + L"\\" + wide(q.file); S o; rd(p, o); const S nm = "//" + r.block + (q.kind == 0 ? "" : q.kind == 1 ? "-POSITIONS" : "-AIRPORTS"), a = nm + "-START", b = nm + "-END", text = q.kind == 2 ? perAirport(d + L"\\" + wide(q.from), q.text) : q.text, blk = text + b + "\r\n"; if (text.empty()) continue;
+        const bool h = o.find(a) != S::npos && o.find(blk) != S::npos;
+        if (what == 2) { if (h) have++; else miss++; continue; } if (what == 1 && h) continue; S n = o; const bool c = cut(n, a, b); if (what == 0 && !c) continue;
+        if (what == 1) { if (!q.kind) n.insert(n.compare(0, 3, "\xEF\xBB\xBF") ? 0 : 3, a + "\r\n" + blk); else { const bool nl = !n.empty() && n.back() != '\n'; n += (nl ? "\r\n" : "") + a + KEEP + (nl ? " +" : "") + "\r\n" + blk; } } if (n.empty() && what == 0 ? DeleteFileW(p.c_str()) != 0 : wr(p, n)) done++; else bad++;
     }
+    std::vector<W> kept; const auto line = [](const S &t, const S &x) { size_t i = t.find(x); while (i != S::npos && ((i && t[i - 1] != '\n') || (i + x.size() < t.size() && t[i + x.size()] != '\r' && t[i + x.size()] != '\n'))) i = t.find(x, i + 1); return i; };
+    for (const auto &q : r.swaps) {                                       // a line of the EuroScope settings: the file is kept in .before_NAME, and the line goes back on the way out
+        std::vector<W> f; find(pack + L"\\Settings", wide(q.mask).c_str(), 1, f); for (const W &p : f) {
+            const W k = p + L".before_" + wide(r.block); S o, b; if (!rd(p, o)) continue; const S &x = what == 0 ? q.b : q.a, &y = what == 0 ? q.a : q.b; const size_t i = line(o, x);
+            if (what == 2) { if (i != S::npos) miss++; continue; }
+            if (what == 0) { if (!rd(k, b)) continue; bool h = false; for (const W &z : kept) if (z == k) h = true; if (!h) kept.push_back(k); if (i == S::npos || line(b, y) == S::npos) continue; }
+            else { if (i == S::npos) continue; if (!is(k) && !CopyFileW(p.c_str(), k.c_str(), TRUE)) { bad++; continue; } }
+            o.replace(i, x.size(), y); if (wr(p, o)) done++; else bad++;
+        }
+    }
+    for (const W &k : kept) if (!DeleteFileW(k.c_str())) bad++;
+    for (const S &q : r.made) { const W p = pack + L"\\" + wide(q); if (what == 2) { if (is(p)) have++; else miss++; } else if (what == 0 && is(p)) { if (DeleteFileW(p.c_str())) done++; else bad++; } }
     if (r.ese && what == 0) { std::vector<W> f; find(root, L"*.ese", 0, f); find(pack, L"*.ese", 3, f); for (const W &p : f) { S o; if (!rd(p, o) || !cut(o, ";" + r.block + "-START", ";" + r.block + "-END")) continue; if (wr(p, o)) done++; else bad++; } }
 }
 int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int) {
     int c = 0; LPWSTR *v = CommandLineToArgvW(GetCommandLineW(), &c); if (c < 2) return 1; const W w = v[1]; if (w == L"running") return running() ? 6 : 0; if (c < 4) return 1; const bool only = w == L"do" || w == L"undo" || w == L"done"; const int what = w == L"on" || w == L"do" ? 1 : w == L"off" || w == L"undo" ? 0 : 2; const W src = v[2]; S bin; if (!rd(src, bin)) return 5;
     std::vector<W> R, P; for (int i = 3; i < c; i++) { W r = v[i]; while (!r.empty() && r.back() == L'\\') r.pop_back(); if (r.empty() || !is(r)) continue; bool h = false; for (const W &q : R) if (!lstrcmpiW(q.c_str(), r.c_str())) h = true; if (!h) { R.push_back(r); packages(r, P); } } if (P.empty()) return 2;
-    int done = 0, same = 0, prof = 0, bad = 0, full = 0, off = 0; W rp = src; if (!only) { const size_t i = rp.find_last_of(L'.'); if (i != W::npos) rp = rp.substr(0, i); rp += L".recipe"; } const Rc rc = recipe(rp);
+    int done = 0, same = 0, prof = 0, bad = 0, full = 0, off = 0; W rp = src; if (!only) { const size_t i = rp.find_last_of(L'.'); if (i != W::npos) rp = rp.substr(0, i); rp += L".recipe"; } const Rc rc = recipe(rp); if (!rc.only.empty()) { std::vector<W> q; for (const W &k : P) if (!lstrcmpiW(base(k).c_str(), wide(rc.only).c_str())) q.push_back(k); P = q; if (P.empty()) return 2; }
     if (only) { int miss = 0, have = 0; for (const W &k : P) cook(rc, k, up(k), what, done, bad, miss, have); if (what == 2) return !miss && have ? 0 : 1; if (bad) return 5; if (what == 1) { int m = 0, h = 0, d = 0, b = 0; for (const W &k : P) cook(rc, k, up(k), 2, d, b, m, h); if (!h) return 2; } return done ? 0 : 1; }
     for (const W &k : P) {
         const W dll = k + L"\\Plugins\\" + base(src), root = up(k); std::vector<W> f; find(root, L"*.prf", 0, f); const S tag = low("\\" + ansi(base(k)) + "\\"); std::vector<W> g; for (const W &p : f) { S t; if (rd(p, t) && low(t).find(tag) != S::npos) g.push_back(p); } find(k, L"*.prf", 3, g);

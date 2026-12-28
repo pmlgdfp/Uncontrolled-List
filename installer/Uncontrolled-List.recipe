@@ -1,0 +1,2 @@
+block UNCONTROLLED-LIST
+swap Plugins*.txt TopSky plugin:ACList/Uncontrolled List 1/m_Visible:1 => TopSky plugin:ACList/Uncontrolled List 1/m_Visible:0
