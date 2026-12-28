@@ -3,6 +3,7 @@
 //   - Sai sozinha: livrou a pista = On Ground; descolou ou borregou = Airborne.
 //   - Aviso (linha a piscar e som): alguem entrou na pista sem a fita la, ou aterra com ela ocupada sem ter o L ligado. Acaba quando a fita vai para a pista, quando a pista fica livre ou ao clicar na barra.
 // ======================================================================
+static bool g_sqVL = false;                                               // botoes V e L nas chegadas (.LFRVL)
 static bool g_rwOcc = false, g_rwOn = true; static char g_rwWho[12] = ""; static DWORD g_rwT = 0;   // ocupada; avisos ligados; quem fez o aviso e desde quando
 struct RwR { char cs[12]; DWORD t; bool on, ok, mute; }; static RwR g_rwR[24];
 static int g_sqk = 100, g_sqe = 100, g_sqA = 5, g_sqB = 15;              // tamanho das fitas (%): o escolhido, e o que se usa agora; quantas cabem acima e abaixo da linha
@@ -33,6 +34,7 @@ static bool RwMine(CPlugIn *pl) {
     CController me = pl->ControllerMyself(); if (!me.IsValid() || !me.IsController() || !istarts(me.GetCallsign(), g_apt)) return false; if (hasSub(me.GetCallsign(), "TWR")) return true;
     for (CController c = pl->ControllerSelectFirst(); c.IsValid(); c = pl->ControllerSelectNext(c)) if (c.IsController() && istarts(c.GetCallsign(), g_apt) && hasSub(c.GetCallsign(), "TWR")) return false; return true;
 }
+static bool SqLnd(const Strip &s) { return (s.fl & 2) != 0 || (s.arr && s.box[0] == 'L'); }   // autorizada a aterrar: o botao L, ou a letra L
 static void RwTick(CPlugIn *pl, bool open) {                              // 1 vez por segundo, a seguir ao SeqUpdate; open = as fitas estao abertas
     const DWORD now = GetTickCount(); bool ch = false;
     // 1) o que mudou nas fitas que ja existem
@@ -52,7 +54,7 @@ static void RwTick(CPlugIn *pl, bool open) {                              // 1 v
         CRadarTargetPositionData p = t.GetPosition(); const char *cs = t.GetCallsign(); if (!cs || !*cs || !p.IsValid() || !SqLow(p)) continue; double d, o; RwPos(p.GetPosition(), d, o); if (d > 400 || o > 2500) continue;
         RwR *r = 0, *f = 0; bool nw = false; for (RwR &q : g_rwR) { if (q.cs[0] && ieq(q.cs, cs)) r = &q; else if (!q.cs[0] && !f) f = &q; } if (!r) { if (!f) continue; r = f; nw = true; scpy(r->cs, cs, 12); r->on = r->ok = r->mute = false; } r->t = now;
         const int gs = p.GetReportedGS(); int sd = 0, ix = 0; const bool has = SeqFind(cs, sd, ix), mine = has && !sd && g_above[ix].rwy; CFlightPlan fp = pl->FlightPlanSelect(cs);
-        const bool arr = has ? (sd ? g_below[ix] : g_above[ix]).arr : fp.IsValid() && ieq(fp.GetFlightPlanData().GetDestination(), g_apt), land = arr && gs > 45 && !(has && sd), cl = has && ((sd ? g_below[ix] : g_above[ix]).fl & 2);
+        const bool arr = has ? (sd ? g_below[ix] : g_above[ix]).arr : fp.IsValid() && ieq(fp.GetFlightPlanData().GetDestination(), g_apt), land = arr && gs > 45 && !(has && sd), cl = has && SqLnd(sd ? g_below[ix] : g_above[ix]);
         const bool in = r->on ? d < 85 && o < 220 : d < 60 && o < 150;
         if (in && !r->on) {                                               // acabou de entrar (ou de passar a cabeceira)
             r->on = true; r->mute = false; bool other = false; for (int i = 0; i < g_na; i++) if (g_above[i].rwy && !ieq(g_above[i].cs, cs)) other = true; r->ok = nw || mine || (land && (!other || cl));   // ja la estava quando apareceu: nao se sabe como entrou; com o L ligado, foi autorizado com o outro ainda na pista

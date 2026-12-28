@@ -49,7 +49,7 @@ static void EvPut(CFlightPlan &f, char *s, bool ex) {                   // junta
     const int a = s[0] == 'A' ? 1 : 0; if (!TgBell() || slen(s) != 3 || s[a] < '0' || s[a] > '9' || s[2] < '0' || s[2] > '9') return; const char c = EvTri(f, stoi(s + a) * 100, ex); if (c) { s[3] = c; s[4] = 0; }
 }
 // ---------- chegadas na stand
-struct ArG { char cs[12]; DWORD still, seen; bool gone; };
+struct ArG { char cs[12]; DWORD still, seen, in; bool gone; };
 static ArG g_ag[60];
 static bool ArGone(const char *cs) { for (int i = 0; i < 60; i++) if (g_ag[i].cs[0] && scmp(g_ag[i].cs, cs) == 0) return g_ag[i].gone; return false; }
 static double ArNear(double la, double lo) {                            // milhas ate ao meio da stand mais perto
@@ -60,10 +60,10 @@ static void ArTick(CPlugIn *pl) {                                       // 1 vez
     for (CRadarTarget rt = pl->RadarTargetSelectFirst(); rt.IsValid(); rt = pl->RadarTargetSelectNext(rt)) {
         CRadarTargetPositionData pos = rt.GetPosition(); if (!pos.IsValid()) continue; const CPosition ac = pos.GetPosition(); if (arp.DistanceTo(ac) > 3) continue; CFlightPlan fp = FpOf(pl, rt); if (!fp.IsValid() || !ieq(fp.GetFlightPlanData().GetDestination(), g_apt)) continue;
         const char *cs = fp.GetCallsign(); int k = -1, o = 0; for (int i = 0; i < 60; i++) { if (g_ag[i].cs[0] && scmp(g_ag[i].cs, cs) == 0) { k = i; break; } if (g_ag[o].cs[0] && (!g_ag[i].cs[0] || now - g_ag[i].seen > now - g_ag[o].seen)) o = i; }
-        if (k < 0) { k = o; scpy(g_ag[k].cs, cs, 12); g_ag[k].still = 0; g_ag[k].gone = false; } ArG &r = g_ag[k]; r.seen = now;
-        const int gs = pos.GetReportedGS(); if (pos.GetPressureAltitude() - g_elev > 300 && gs > 40) { r.gone = false; r.still = 0; continue; }   // no ar
-        if (r.gone) continue; if (gs >= 3) { r.still = 0; continue; } if (!r.still) r.still = Nz(now); const DWORD w = now - r.still; const char *g = fp.GetGroundState();
-        if (*StandAt(ac) || (g && ieq(g, "PARK")) || (w > 20000 && ArNear(ac.m_Latitude, ac.m_Longitude) < 0.035) || w > 300000) { r.gone = true; ch = true; }   // na stand; ao lado dela (parou fora das riscas); ou parado ha 5 minutos noutro sitio
+        if (k < 0) { k = o; scpy(g_ag[k].cs, cs, 12); g_ag[k].still = g_ag[k].in = 0; g_ag[k].gone = false; } ArG &r = g_ag[k]; r.seen = now;
+        const int gs = pos.GetReportedGS(); if (pos.GetPressureAltitude() - g_elev > 300 && gs > 40) { r.gone = false; r.still = r.in = 0; continue; }   // no ar
+        if (r.gone) continue; const char *g = fp.GetGroundState(); if (!SqParks(ac, gs)) r.in = 0; else if (!r.in) r.in = Nz(now); if (gs >= 3) r.still = 0; else if (!r.still) r.still = Nz(now); const DWORD w = r.still ? now - r.still : 0;
+        if ((g && ieq(g, "PARK")) || (r.in && now - r.in >= SQ_OUT) || (w > 20000 && ArNear(ac.m_Latitude, ac.m_Longitude) < 0.035) || w > 300000) { r.gone = true; ch = true; }   // na stand; ao lado dela (parou fora das riscas); ou parado ha 5 minutos noutro sitio
     }
     if (ch) RefreshAllLfr();
 }

@@ -3,7 +3,7 @@
 //  Assim o perfil (.prf) nao precisa de ser mudado em cada versao: basta fechar e abrir o EuroScope.
 //  So olha para a pasta do PC (nao vai a internet).
 // ======================================================================
-enum { LFR_VER = 209 };
+enum { LFR_VER = 213 };
 extern "C" {
 __declspec(dllimport) void *WINAPI LoadLibraryA(const char *);
 __declspec(dllimport) void *WINAPI GetProcAddress(void *, const char *);
