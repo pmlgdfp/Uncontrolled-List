@@ -226,6 +226,7 @@
     }
     bool ScOn(int i) { return i < LW_N ? lw[i].on : i == 9 ? s2On : i == 10 ? gOn : i == 11 ? pOn : i == 12 ? mOn : nOn; }
     void ScToggle(int i) {
+        if (!(i < LW_N ? M(1 << i) : M(i == 9 ? MD_S2 : i == 10 ? MD_MSG : i == 11 ? MD_POS : i == 12 ? MD_MET : MD_NOT))) return;   // so as janelas das partes que estao ligadas
         if (i < LW_N) { lw[i].on = !lw[i].on; if (i == LW_EXT) g_extAuto = lw[i].on; SaveWin(i); }
         else if (i == 9) { s2On = !s2On; if (!s2On) g_s2RcScr = 0; S2Save(); } else if (i == 10) { gOn = !gOn; SaveInt("LFR_G_on", gOn ? 1 : 0); } else if (i == 11) { pOn = !pOn; SaveInt("LFR_P_on", pOn ? 1 : 0); }
         else if (i == 12) MetToggle(); else nOn = !nOn;

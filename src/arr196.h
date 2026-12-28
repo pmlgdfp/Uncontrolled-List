@@ -1,4 +1,4 @@
-    // ===================== DEP / ARR List do radar de solo (.LFRARR), como no ecra real =====================
+    // ===================== DEP / ARR List do radar de solo (.LFRARR) =====================
     // v196: faixa azul CALLSIGN | TTOT com as partidas; faixa azul CALLSIGN com as chegadas; uma barra de deslocar em cada parte. Com a altura das outras; arrasta-se pela barra
     int arX, arY, arO[2];                                            // sitio; linhas saltadas em cada parte
     void ArSpot(int &x, int &y) { if (arX < 0 || arY < 0) { x = tx - 6 - AR_W; y = ty; } else { x = arX; y = arY; } UiInside(x, y, AR_W, SeqHeight()); }

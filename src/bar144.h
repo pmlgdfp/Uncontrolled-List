@@ -39,7 +39,7 @@ static void BarTick(LONG raB, DWORD tk) {
 static bool BarEnter(bool star) { return g_barSet && (star ? MsgStar() : MsgEnter()); }   // so quando a linha do EuroScope esta escondida
 static void FwTick();                                               // hook182.h
 static void __stdcall BarTimer(HWND, UINT, UINT, DWORD) {           // o que se esta a escrever na linha de comandos
-    if (MA()) FwTick(); if (M(MD_MSG)) { RcTick(); MqTick(); }
+    if (X(MX_KEY)) FwTick(); if (M(MD_MSG)) { RcTick(); MqTick(); }
     static HWND h = 0; if (g_sndSt || !g_barSet) { if (g_cmdTxt[0] && !g_sndSt) { g_cmdTxt[0] = 0; RefreshAllLfr(); } return; }
     if (!h || !IsWindow(h)) h = CmdLine(); if (!h) return;
     static char b[MSG_T + 32]; b[0] = 0; SendMessageA(h, 0x000D, sizeof(b), (LPARAM)b); if (scmp(b, g_cmdTxt) != 0) { scpy(g_cmdTxt, b, sizeof(g_cmdTxt)); RefreshAllLfr(); }

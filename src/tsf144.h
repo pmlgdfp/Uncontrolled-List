@@ -23,7 +23,7 @@ static HGDIOBJ __stdcall TsSelect(HDC dc, HGDIOBJ o) {
     if (o && (((DWORD)(size_t)o >> 16) & 0x7f) == 0x0a) {           // e uma letra
         bool mine = false; for (int i = 0; i < g_nTsF && !mine; i++) mine = g_tsF[i].f == (HFONT)o;
         LFR_LOGFONTA l; const bool ok = !mine && GetObjectA(o, sizeof(l), &l) >= 28;
-        if (ok && ieq(l.face, "LPFR Areas")) {
+        if (ok && (ieq(l.face, "LPFR Areas") || ieq(l.face, "Radar Areas"))) {
             double s = TsScale(); if (s < 0.3 || s > 400) s = g_tsS; g_tsUsed = s; const int b = l.h < 0 ? -l.h : l.h;
             if (b >= 6 && b <= 40) {
                 const int h = ZnPx(s); l.h = l.h < 0 ? -h : h; l.wt = 400; l.w = 0; if (g_znOk) scpy(l.face, "LPFR Zonas", 32); HFONT f = 0;
@@ -58,14 +58,14 @@ static void TsUnhook() {
 // Ficam ligadas ja nesta sessao do Windows e registadas so para este utilizador (nao precisa de administrador).
 extern "C" __declspec(dllimport) int WINAPI AddFontResourceExA(const char *, DWORD, void *);
 static void TsFonts() {
-    static const char *N[2] = { "LPFR Areas (TrueType)", "LPFR Sans (TrueType)" }, *F[2] = { "LPPC\\Letra\\LPFR_Areas.ttf", "LPPC\\Letra\\LPFR_Sans.ttf" };
+    static const char *const NF[4] = { "LPFR Areas (TrueType)", "LPFR Sans (TrueType)", "Radar Areas (TrueType)", "Radar Sans (TrueType)" }, *const FF[4] = { "LPPC\\Letra\\LPFR_Areas.ttf", "LPPC\\Letra\\LPFR_Sans.ttf", "LPPC\\Letra\\Radar-Areas.ttf", "LPPC\\Letra\\Radar-Sans.ttf" }; const char *const *N = NF + (MA() ? 0 : 2), *const *F = FF + (MA() ? 0 : 2);
     typedef LONG (__stdcall *CRK)(size_t, const char *, DWORD, char *, DWORD, DWORD, void *, void **, DWORD *); typedef LONG (__stdcall *SV)(void *, const char *, DWORD, DWORD, const void *, DWORD); typedef LONG (__stdcall *CK)(void *);
     void *a = LoadLibraryA("advapi32.dll"); CRK cr = a ? (CRK)GetProcAddress(a, "RegCreateKeyExA") : 0; SV sv = a ? (SV)GetProcAddress(a, "RegSetValueExA") : 0; CK ck = a ? (CK)GetProcAddress(a, "RegCloseKey") : 0;
     void *k = 0; if (cr && sv && ck && cr(0x80000001UL, "Software\\Microsoft\\Windows NT\\CurrentVersion\\Fonts", 0, 0, 0, 0x20006, 0, &k, 0) != 0) k = 0;
     for (int i = 0; i < 2; i++) {
         char p[560]; int n = (int)GetModuleFileNameA(0, p, 260); while (n > 0 && p[n - 1] != '\\') n--; scpy(p + n, F[i], 64);
         HANDLE h = CreateFileA(p, 0x80000000, 1, 0, 3, 0x80, 0); if (h == (HANDLE)(long)-1 || !h) continue; CloseHandle(h);
-        AddFontResourceExA(p, 0, 0); if (k) sv(k, N[i], 0, 1, p, (DWORD)slen(p) + 1);
+        char z[430]; const char *f = MPath(p, z); AddFontResourceExA(f, 0, 0); if (k) sv(k, N[i], 0, 1, f, (DWORD)slen(f) + 1);
     }
     if (k) ck(k);
     { char p[560]; int n = (int)GetModuleFileNameA(0, p, 260); while (n > 0 && p[n - 1] != '\\') n--; scpy(p + n, "LPPC\\Plugins\\LPFRTools\\diag.txt", 64); DeleteFileA(p); }   // ficheiro de teste das versoes 146 a 152

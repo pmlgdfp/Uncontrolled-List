@@ -85,7 +85,7 @@ static void RcTick() {
     }
     if (g_rcClk && now - g_rcClk > 150 && !(GetKeyState(1) & 0x8000)) { g_rcClk = 0; if (clk && *c && RcAt(c)) RcGo(c); }   // clicou outra vez no que ja estava selecionado
 }
-static bool MsgWinOn() { int v = 1; JanGet(false, "LFR_G_on", v); return v != 0; }
+static bool MsgWinOn() { if (!M(MD_MSG)) return false; int v = 1; JanGet(false, "LFR_G_on", v); return v != 0; }
 static char g_sndK = 'F', g_sndC[16] = "";
 static void MsgBad(const char *t) { MsgAdd(g_sndK, "", g_sndC, t, true, false, true); }   // nao seguiu: aparece a vermelho na mesma conversa
 // avisos do LPPC Tools: vao para a Message Window; no chat do EuroScope so se a janela estiver fechada (ou se for importante)

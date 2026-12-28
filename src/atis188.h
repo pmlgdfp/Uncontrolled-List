@@ -134,7 +134,7 @@ static unsigned char *AtEs();
 static char *AtEnt(int i) { unsigned char *m = AtEs(); if (!m) return 0; char *a = *(char **)(m + 0x2ef858), *c = a ? *(char **)(a + 0x1f0) : 0; return c ? c + 8 + i * 0x78 : 0; }   // os 4 ATIS da janela do EuroScope
 static bool AtIc(const char *a) { return (unsigned)a > 0xffff && IcLet(a, 4) && !a[4]; }
 static bool AtOwn(const char *t) { return t && IcLet(t, 4) && istarts(t + 4, " ATIS ") && hasSub(t + 4, "          "); }   // um texto feito aqui
-static bool AtUrl(const char *u, char &let, char *ap) {              // e um pedido de ATIS? De que aeroporto e com que letra
+static bool AtUrl(const char *u, char &let, char *ap) {
     if (!u) return false; for (int i = 0; i < 4; i++) {              // o endereco e o que o EuroScope acabou de montar para um dos ATIS dele: serve com qualquer endereco que la esteja
         const char *e = AtEnt(i); if (!e) break; const char *a = *(const char *const *)(e + 0x2c), *x = *(const char *const *)(e + 0x70); if (!AtIc(a) || !x || !*x || scmp(x, u) != 0) continue; let = upc(e[0x68]); if (let < 'A' || let > 'Z') continue; for (int j = 0; j < 5; j++) ap[j] = upc(a[j]); return true; }
     let = 0; for (const char *p = u; *p && !let; p++) if (istarts(p, "info=") && (p == u || p[-1] == '&' || p[-1] == '?')) { let = upc(p[5]); if (let < 'A' || let > 'Z' || (p[6] && p[6] != '&')) return false; } if (!let) return false;   // noutras versoes do EuroScope: "...icao=LPPT...info=A..."

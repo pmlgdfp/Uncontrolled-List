@@ -13,6 +13,13 @@ static void TmPut(TmOut &o, const char *p, const char *e, int k, const char *own
     while (p < e) { const int i = k ? TmAt(p, e) : -1; if (i >= 0) { o.s(TM_S[i][k]); p += slen(TM_S[i][0]); } else if (own && istarts(p, "FRTMA")) { o.s(own); p += 5; } else o.b[o.n++] = *p++; }
 }
 static const char *TmNx(const char *p) { p = SuEol(p); return *p ? p + 1 : p; }
+#ifdef TMA_EXE
+static const bool g_std = true; static void TmKeep(const char *) {}   // o programa LPFR-TMA.exe guarda a copia no SuPut dele
+#else
+static void TmKeep(const char *f) {                                     // v209: so na parte LPFR-TMA.dll: guarda uma copia ao lado do ficheiro, antes de o mudar
+    if (g_std) return; char o[430], p[440]; const char *q = f; char in[400]; if (f[0] && f[1] != ':') { SpPath(in, f); q = in; } q = MPath(q, o); const int k = MCpy(p, q, 410); MCpy(p + k, ".before_LPFR_TMA", 20); if (!MIs(p)) CopyFileA(q, p, 1);
+}
+#endif
 static bool TmEse(char *bn) {                                           // devolve true se o .ese em uso tem a posicao
     static const char *const UP = "FRTMA:FRAPP", *const LO = "FRAPP"; if (!SuNewest("LPPC-Package_*.ese", bn)) return false; DWORD n = 0; char *t = RtRead(bn, n); if (!t) return false; t[n] = 0; if (SuFind(t, ";LPFR-TMA")) { RtFree(t); return true; }
     TmOut o; o.n = 0; o.b = SuNew(n + 40000); int seen = 0; bool ok = false; if (o.b) {
@@ -42,7 +49,7 @@ static bool TmEse(char *bn) {                                           // devol
             }
             o.cp(p, x); p = x;
         }
-        if (seen == 15) { char or_[180]; scpy(or_, "LPPC\\_LPFR\\", 20); scpy(or_ + slen(or_), bn, 100); scpy(or_ + slen(or_), ".antes_TMA", 12); if (!SuSize(or_)) SuPut(or_, t, n); ok = SuPut(bn, o.b, o.n); if (ok) g_suOk |= 64; else g_suBad |= 64; }
+        if (seen == 15) { char or_[180]; scpy(or_, "LPPC\\_LPFR\\", 20); scpy(or_ + slen(or_), bn, 100); scpy(or_ + slen(or_), ".antes_TMA", 12); if (g_std) { if (!SuSize(or_)) SuPut(or_, t, n); } else TmKeep(bn); ok = SuPut(bn, o.b, o.n); if (ok) g_suOk |= 64; else g_suBad |= 64; }
         HeapFree(GetProcessHeap(), 0, o.b);
     }
     RtFree(t); return ok;
@@ -60,7 +67,7 @@ static void TmFile(const char *f, int what) {                           // 0 fre
         if (what == 4 && istarts(p, "[LPFR_APP]")) { const char *z = x; while (*z && *z != '[' && *z != '{') z = TmNx(z); o.cp(p, z); for (const char *c : CS) { o.s("["); o.s(c); ln("]"); for (const char *q = x; q < z; q = TmNx(q)) if (*q > ' ' && *q != '/') o.cp(q, TmNx(q)); } ch = true; p = z; continue; }
         o.cp(p, x); p = x;
     }
-    if (ch) { if (SuPut(f, o.b, o.n)) g_suOk |= 64; else g_suBad |= 64; } if (o.b) HeapFree(GetProcessHeap(), 0, o.b); RtFree(t);
+    if (ch) { TmKeep(f); if (SuPut(f, o.b, o.n)) g_suOk |= 64; else g_suBad |= 64; } if (o.b) HeapFree(GetProcessHeap(), 0, o.b); RtFree(t);
 }
 static void TmClean(const char *f) {                                    // v208: arruma o que as versoes 205 a 207 juntavam: sem LPFR_U_APP (FRTMU) e com o nome Faro TMA
     DWORD n = 0; char *t = RtRead(f, n); if (!t) return; t[n] = 0; TmOut o; o.n = 0; bool ch = false; o.b = SuFind(t, "LPFR_U_APP") || SuFind(t, "FRTMU") || SuFind(t, "Faro Control:119.130") || SuFind(t, "Faro Control - CPDLC LOGON LPYU") || SuFind(t, "LPYU:FARO CTL") ? SuNew(n + 2) : 0;

@@ -165,6 +165,8 @@ static void SuCoast() {
 #include "tma205.h"
 #include "nome206.h"
 static DWORD WINAPI SuThread(void *mod) { SuGround(); SuEse(); SuTma(); SuAir(); SuPrf(); SuCoast(); g_suEnd = 1; if (mod) FreeLibraryAndExitThread((HINSTANCE)mod, 0); return 0; }
+static DWORD WINAPI SuThreadT(void *mod) { SuTma(); g_suEnd = 1; if (mod) FreeLibraryAndExitThread((HINSTANCE)mod, 0); return 0; }   // so a posicao LPFR_TMA (LPFR-TMA.dll)
+static void SuStartT() { static bool on = false; if (on) return; on = true; HINSTANCE mod = 0; GetModuleHandleExA(4, (const char *)&SuThreadT, &mod); HANDLE t = CreateThread(0, 0, SuThreadT, mod, 0, 0); if (t) CloseHandle(t); }
 static void SuStart() { HINSTANCE mod = 0; GetModuleHandleExA(4, (const char *)&SuThread, &mod); HANDLE t = CreateThread(0, 0, SuThread, mod, 0, 0); if (t) CloseHandle(t); }
 static void SuTick(CPlugIn *pl) {
     if (g_suEnd != 1) return; g_suEnd = 2; const int ok = g_suOk, bad = g_suBad; if (ok) {

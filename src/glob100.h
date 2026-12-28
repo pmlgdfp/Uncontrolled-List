@@ -111,9 +111,9 @@ static LRESULT __stdcall LfrKeyProc(int code, WPARAM wp, LPARAM lp) {
     if (code == 0 && wp == 0x1B && !(lp & 0x80000000) && TeEsc()) return 1;   // Esc: larga o vetor
     if (code == 0 && wp == 0x6B) g_rcKey = Nz(GetTickCount());               // NUM +: selecionar pelo indicativo
     if (code == 0 && BoxKey(wp, lp)) return 1;                               // letra no quadrado da fita (box159.h)
-    if (MA() && code == 0 && FkKey(wp, lp)) return 1;                                // Ctrl+F (key142.h)
+    if (X(MX_KEY) && code == 0 && FkKey(wp, lp)) return 1;                                // Ctrl+F (key142.h)
     if (M(MD_APPS) && code == 0 && wp == 0x0D && !(lp & 0xC0000000)) QdKey();
-    if (MA() && code == 0 && wp == 0x0D && !(lp & 0xC0000000)) FwKey();               // Enter na janela Flight Plan do TopSky = Apply
+    if (X(MX_KEY) && code == 0 && wp == 0x0D && !(lp & 0xC0000000)) FwKey();               // Enter na janela Flight Plan do TopSky = Apply
     if (M(MD_MSG) && code == 0 && wp == 0x0D && !(lp & 0xC0000000) && BarEnter(false)) return 1;   // Enter: a Message Window envia para o separador aberto
     if (M(MD_MSG) && code == 0 && wp == 0x6A && !(lp & 0xC0000000) && BarEnter(true)) return 1;    // NUM *: para a frequencia, ao aviao selecionado
     if (M(MD_FULL) && code == 0 && wp == 0x7A) {   // F11

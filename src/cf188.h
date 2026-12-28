@@ -1,7 +1,7 @@
 // ======================================================================
 //  v188: alerta de conflito para todos os avioes, estejam onde estiverem
 //   . IFR/IFR ao alcance do EuroScope: continua a ser o TopSky a calcular.
-//   . VFR/IFR, e IFR/IFR so com os dados da rede: menos de 1000 ft e de 3 NM (5 NM a partir de FL095), agora ou nos proximos 80 s (no caso real de Faro o alerta veio 76 s antes).
+//   . VFR/IFR, e IFR/IFR so com os dados da rede: menos de 1000 ft e de 3 NM (5 NM a partir de FL095), agora ou nos proximos 80 s.
 //   . VFR/VFR: menos de 500 ft e de 1 NM, agora ou nos proximos 40 s. (Com mais de 1 NM o circuito estava sempre a vermelho.)
 //   . sem plano de voo = VFR. Nao contam os que estao no chao, a aterrar ou a descolar.
 //   . quem desenha e o TopSky: quando ele pergunta se um voo esta em alerta, os daqui tambem contam. O simbolo, o rasto e a linha de 1 minuto ficam iguais aos dele.

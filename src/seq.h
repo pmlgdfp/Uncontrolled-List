@@ -1,7 +1,7 @@
 // ======================================================================
 //  Sequencia de pista (fitas eletronicas) - lista vertical unica com linha vermelha
 //  Acima da linha: aterragens (e descolagens ja alinhadas). Abaixo: rolagens (partidas e chegadas no chao).
-//  Regras (como se trabalha na TWR real, v108):
+//  Regras:
 //   - entrada automatica: partidas em baixo com PUSH (ou quando a TWR as assume no chao); em cima, por ordem
 //     de ETO, tudo o que a TWR assume no ar: finais, circuitos e VFR.
 //   - saida automatica: quando o APP (ou outro orgao que nao a TWR/GND/DEL de Faro) assume, ou quando
@@ -10,12 +10,13 @@
 //     que o APP ainda nao assumiu, borrego... A fita tirada a mao so volta se a situacao mudar
 //     (ex.: borrego que o APP leva e a TWR volta a assumir na final).
 // ======================================================================
-// v201: rwy = fita na pista (ficam sempre no fim de g_above, junto da barra); seen = ja se viu o aviao na pista; veh = viatura (fita feita a mao, txt = o que diz); fl = V (1) e L (2) acesos;
-// g = estado no chao da ultima vez; atd = minuto em que descolou
-struct Strip { char cs[12] = ""; char stand[8] = ""; char box[4] = ""; bool arr = false; bool standManual = false; DWORD still = 0; bool aut = false; bool rwy = false, seen = false, veh = false; unsigned char fl = 0, g = 0; short atd = -1; char txt[24] = ""; };
+// rwy = fita na pista (ficam sempre no fim de g_above, junto da linha); seen = ja se viu o aviao na pista; fl = V (1) e L (2) acesos; g = estado no chao; atd = hora a que descolou;
+// act = ja mexeu (PUSH, TAXI...) ou e uma chegada; hand = posta neste sitio a mao; key = ordem das que estao paradas (hora de saida); pos = quando se viu no radar pela ultima vez
+struct Strip { char cs[12] = ""; char stand[8] = ""; char box[4] = ""; bool arr = false; bool standManual = false; DWORD still = 0; bool aut = false; bool rwy = false, seen = false, act = false, hand = false; unsigned char fl = 0, g = 0; short atd = -1, key = 0; DWORD pos = 0; };
+enum { SQ_N = 48 };                                      // fitas de cada lado da linha
 static char g_editCs[12] = "";   // fita a ser editada (caixa ou stand)
-static Strip g_above[24]; static int g_na = 0;   // [0] = topo ... [na-1] = junto a linha
-static Strip g_below[24]; static int g_nb = 0;   // [0] = junto a linha ... [nb-1] = fundo
+static Strip g_above[SQ_N]; static int g_na = 0;   // [0] = topo ... [na-1] = junto a linha
+static Strip g_below[SQ_N]; static int g_nb = 0;   // [0] = junto a linha ... [nb-1] = fundo
 struct Dismiss { char cs[12]; DWORD t; bool used; char lastGs[8]; bool man; };   // man = tirada a mao
 static Dismiss g_dismiss[32];
 struct StandMap { char cs[12]; char st[8]; bool used; };
@@ -280,7 +281,7 @@ static Strip SeqTake(int side, int idx) {
 }
 static void SeqPut(int side, int idx, const Strip &s) {
     Strip *v = side ? g_below : g_above; int &n = side ? g_nb : g_na;
-    if (n >= 24) return;
+    if (n >= SQ_N) return;
     if (idx < 0) idx = 0; if (idx > n) idx = n;
     if (!side) { int a = 0; while (a < n && !v[a].rwy) a++; if (s.rwy ? idx < a : idx > a) idx = a; }
     for (int i = n; i > idx; i--) v[i] = v[i - 1];
@@ -334,6 +335,24 @@ static bool IsDepState(const char *g) {
     return g && (ieq(g, "PUSH") || ieq(g, "TAXI") || ieq(g, "DEPA") || ieq(g, "LINEUP") || ieq(g, "LINE UP"));
 }
 
+// v209: partida ainda parada ou a rolar neste aeroporto, com o plano de voo ja enviado: entra sozinha na lista, para dar a autorizacao daqui
+static bool SqHere(CFlightPlanData &fd, bool hasPos, double dmin, int agl, int gs) { return hasPos && fd.IsReceived() && ieq(fd.GetOrigin(), g_apt) && dmin < 5.0 && gs < 50 && agl < 1500; }
+static bool SqStill(CRadarTarget &r) { if (!r.IsValid() || !r.GetPosition().IsValid()) return false; CRadarTargetPositionData p = r.GetPosition(); return p.GetReportedGS() < 50 && p.GetPressureAltitude() - g_elev < 1500; }   // no chao
+static int SqAct() { int n = 0; for (int i = 0; i < g_nb; i++) if (g_below[i].act || g_below[i].hand) n = i + 1; return n; }   // ate onde vao as que ja mexeram e as postas a mao; dai para baixo, as paradas
+// em baixo: as paradas ficam no fim, por hora de saida; quando mexem (START UP, PUSH, TAXI...) passam para a seguir as que ja mexeram. As que se arrastaram ficam onde as puseram
+static void SqTidy(CPlugIn *pl) {
+    LFR_SYSTEMTIME t; GetSystemTime(&t); const int now = t.wHour * 60 + t.wMinute; if (g_dragCs[0]) return;
+    for (int i = 0; i < g_nb; i++) {
+        CFlightPlan f = pl->FlightPlanSelect(g_below[i].cs); if (!f.IsValid()) continue; const char *h = f.GetFlightPlanData().GetEstimatedDepartureTime(); const int e = h && *h ? stoi(h) : -1;
+        g_below[i].key = (short)(e < 0 ? 9999 : (e / 100 * 60 + e % 100 - now + 720 + 2880) % 1440);
+    }
+    for (int i = 0; i < g_nb; i++) {
+        CFlightPlan f = pl->FlightPlanSelect(g_below[i].cs); const char *g = f.IsValid() ? f.GetGroundState() : "", *t = f.IsValid() ? f.GetTrackingControllerCallsign() : ""; const bool a = g_below[i].arr || (f.IsValid() && (*GsText(f) || (g && *g && !ieq(g, "NSTS")) || (t && *t) || f.GetTrackingControllerIsMe()));
+        if (a == g_below[i].act) continue; g_below[i].act = a; if (g_below[i].hand) continue; const Strip s = SeqTake(1, i); SeqPut(1, a ? SqAct() : g_nb, s); if (!a) i--;
+    }
+    for (int k = SqAct() + 1; k < g_nb; k++) for (int j = k; j > SqAct() && (g_below[j].key < g_below[j - 1].key || (g_below[j].key == g_below[j - 1].key && scmp(g_below[j].cs, g_below[j - 1].cs) < 0)); j--) { const Strip s = g_below[j]; g_below[j] = g_below[j - 1]; g_below[j - 1] = s; }
+}
+
 static void SeqUpdate(CPlugIn *pl) {
     DWORD now = GetTickCount();
     for (int i = 0; i < 64; i++) {   // esquecer stands de voos que ja nao existem
@@ -368,22 +387,24 @@ static void SeqUpdate(CPlugIn *pl) {
         bool vfr = fp.GetFlightPlanData().GetPlanType() && upc(fp.GetFlightPlanData().GetPlanType()[0]) == 'V';
         bool depCond = ieq(fd.GetOrigin(), g_apt) && (IsDepState(fp.GetGroundState()) || twr) &&
                        (!hasPos || (dmin < 3.0 && (agl < 300 || gs < 50)));
+        const bool here = SqHere(fd, hasPos, dmin, agl, gs); depCond = depCond || here;
         bool fin = !twr && g_finNm > 0 && hasPos && OnFinal(rt, (double)g_finNm);   // a TWR nao assumiu, mas ja esta na final
         bool arrCond = hasPos && agl > 150 && gs > 60 && dmin < 40.0 && (twr || fin) &&
                        (ieq(fd.GetDestination(), g_apt) || vfr || ieq(fd.GetOrigin(), fd.GetDestination()));
         if (dism) {   // tirada (a mao ou na stand): so volta se a situacao mudar
             Dismiss *d = FindDismiss(cs); const char *cg = fp.GetGroundState(); if (!cg) cg = "";
             bool newDep = IsDepState(cg) && d && !ieq(cg, d->lastGs);   // ex.: voltou a pedir PUSH
-            if ((!depCond && !arrCond) || newDep) Undismiss(cs);
+            const bool newFp = here && d && !d->man && !ieq(fd.GetDestination(), g_apt);   // chegada que ja parou e ja mandou o plano do voo seguinte
+            if ((!depCond && !arrCond) || newDep || newFp) Undismiss(cs);
             else { if (d) scpy(d->lastGs, cg, 8); continue; }
         }
         if (depCond) {
             Strip s; scpy(s.cs, cs, 12); scpy(s.stand, hasPos ? StandAt(ac) : "", 8); s.box[0] = 0; s.aut = false;
-            s.arr = false; s.standManual = false; s.still = now;
-            SeqPut(1, g_nb, s);                       // partida: entra no fundo
+            s.arr = false; s.standManual = false; s.still = s.pos = now;
+            SeqPut(1, g_nb, s);                       // partida: entra no fundo (o sitio certo e dado no fim, SqTidy)
         } else if (arrCond) {   // final, circuito ou VFR assumido pela TWR
             Strip s; scpy(s.cs, cs, 12); scpy(s.stand, StandOf(cs), 8); s.box[0] = 0; s.aut = fin;
-            s.arr = true; s.standManual = false; s.still = now;
+            s.arr = true; s.standManual = false; s.still = s.pos = now;
             // chegada: entra por ordem de ETO, de cima para baixo (a mais longe fica em cima)
             double eto = dmin / (double)gs;
             int at = 0;
@@ -403,12 +424,12 @@ static void SeqUpdate(CPlugIn *pl) {
     for (int side = 0; side < 2; side++) {
         Strip *v = side ? g_below : g_above; int &n = side ? g_nb : g_na;
         for (int i = 0; i < n; i++) {
-            Strip &s = v[i]; if (s.veh) continue;                              // viatura: so sai a mao
+            Strip &s = v[i];
             CFlightPlan fp = pl->FlightPlanSelect(s.cs);
             CRadarTarget rt = pl->RadarTargetSelect(s.cs);
             bool rem = false;
             if (!fp.IsValid()) rem = true;                                   // desligou
-            else if (TrackedByOther(fp)) {                                   // o APP (ou outro orgao) assumiu
+            else if (TrackedByOther(fp) && !(side && !s.arr && SqStill(rt))) {   // o APP (ou outro orgao) assumiu; enquanto esta no chao, a partida nao sai da lista
                 rem = true;
                 // entrou sozinha na final e o APP continua com ela: fica ate borregar e ir embora (ou ate a stand)
                 if (s.arr && s.aut && rt.IsValid() && rt.GetPosition().IsValid()) {
@@ -421,10 +442,12 @@ static void SeqUpdate(CPlugIn *pl) {
             else if (s.arr) {
                 if (s.aut && TwrTracked(pl, fp, twrOnline, 99.0)) s.aut = false;   // a TWR acabou por assumir: passa a ser como as outras
                 if (ieq(fp.GetGroundState(), "PARK")) rem = true;             // chegou a stand
+                else if (side && ieq(fp.GetFlightPlanData().GetOrigin(), g_apt) && !ieq(fp.GetFlightPlanData().GetDestination(), g_apt) && SqStill(rt)) { s.arr = s.aut = s.act = s.hand = s.standManual = false; s.stand[0] = 0; s.fl = 0; s.pos = now; }   // ja mandou o plano do voo seguinte: passa a partida
             } else {
                 const char *g = fp.GetGroundState();
                 bool twr = TwrTracked(pl, fp, twrOnline, 0.0);
-                if ((!g || !*g) && !twr) rem = true;                          // tiraram o PUSH (e a TWR nao a tem)
+                if (rt.IsValid() && rt.GetPosition().IsValid()) s.pos = now;
+                if ((!g || !*g) && !twr && (!ieq(fp.GetFlightPlanData().GetOrigin(), g_apt) || now - s.pos > 60000)) rem = true;   // sem estado: fica enquanto tiver plano de voo daqui e se vir no radar
             }
             if (!rem && rt.IsValid() && rt.GetPosition().IsValid()) {
                 CRadarTargetPositionData pos = rt.GetPosition();
@@ -433,6 +456,7 @@ static void SeqUpdate(CPlugIn *pl) {
                 double d10 = t10.DistanceTo(ac), d28 = t28.DistanceTo(ac), dmin = d10 < d28 ? d10 : d28;
                 int gs = pos.GetReportedGS(); int cg = CalcSpeed(rt, pos); if (cg >= 0 && cg < gs) gs = cg;
                 if (gs >= 3) s.still = now;
+                if (!s.arr && !s.standManual) { const DepStand *ds = DepStandGet(s.cs, false); if (ds && ds->st[0]) scpy(s.stand, ds->st, 8); }   // partida: a mesma da Departure List
                 if (!s.stand[0] && !s.standManual) {   // stand: atribuida pelo Ground Radar ou, parado, a stand onde esta
                     const char *st = s.arr ? StandOf(s.cs) : "";
                     if (!*st && gs < 3 && agl < 300) st = StandAt(ac);
@@ -453,6 +477,7 @@ static void SeqUpdate(CPlugIn *pl) {
             }
         }
     }
+    SqTidy(pl);
 }
 static bool SpHid(const char *s) { return istarts(s, "GRP/") || istarts(s, "LFR/"); }   // recados entre plugins (Ground Radar e este): nao sao texto do controlador
 static bool g_syOn = true; static DWORD g_syAt = 0; static void SyMark() { g_syAt = Nz(GetTickCount()); }   // v187: mudou-se uma fita a mao: a lista segue para os outros controladores (sync187.h)

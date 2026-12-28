@@ -32,11 +32,11 @@ static void RoCheck(bool last) {                                         // o Eu
     const double q[4] = { a.m_Latitude - o.ld.m_Latitude, a.m_Longitude - o.ld.m_Longitude, b.m_Latitude - o.ru.m_Latitude, b.m_Longitude - o.ru.m_Longitude }; bool same = true; for (int i = 0; i < 4; i++) if (q[i] > k || q[i] < -k) same = false;
     if (same) { g_ro.st = last ? 0 : 2; return; }
     g_ro.st = 0; g_roZt = Nz(GetTickCount()); g_roZp = g_ro.c;
-    if (s->MsgWheel(g_ro.c, g_ro.d) || s->S2Wheel(g_ro.c, g_ro.d) || (s->ground && s->ApWheel(g_ro.c, g_ro.d))) s->ZoomFrom(o, 1.0); else s->ZoomFrom(o, s->ground ? CLfrScreen::WheelF(g_ro.d) : 1.0);
+    if (s->MsgWheel(g_ro.c, g_ro.d) || s->S2Wheel(g_ro.c, g_ro.d) || s->SqWheel(g_ro.c, g_ro.d) || (s->ground && s->ApWheel(g_ro.c, g_ro.d))) s->ZoomFrom(o, 1.0); else s->ZoomFrom(o, s->ground ? CLfrScreen::WheelF(g_ro.d) : 1.0);
 }
 static LRESULT __stdcall RoMsgProc(int code, WPARAM wp, LPARAM lp) { RoMsg *m = (RoMsg *)lp; if (code == 0 && wp == 1 && g_roId && m->m == g_roId) { m->m = 0; RoCheck(false); } return CallNextHookEx(g_roHk, code, wp, lp); }
 static bool RoWheel(HWND h, CLfrScreen *s, POINT c, int d) {             // true = a roda passa para o EuroScope
-    if (!d) return false; const bool win = s->MsgOver(c) || s->S2In(c) || (s->ground && MA() && s->ApInside(c)), map = MA() && s->ground && s == g_zoomScr; if ((!map && !(win && g_ownPop)) || !RoMaybe(h, c)) return false;   // fora do radar de solo so interessam as janelas do plugin com uma lista dele aberta por cima
+    if (!d) return false; const bool win = s->MsgOver(c) || s->S2In(c) || s->SqIn(c) || (s->ground && M(MD_APPW) && s->ApInside(c)), map = X(MX_MOU) && s->ground && s == g_zoomScr; if ((!map && !(win && g_ownPop)) || !RoMaybe(h, c)) return false;   // fora do radar de solo so interessam as janelas do plugin com uma lista dele aberta por cima
     if (!g_roHk) { g_roId = RegisterWindowMessageA("LFR_WHEEL"); g_roHk = SetWindowsHookExA(3, RoMsgProc, NULL, GetCurrentThreadId()); if (!g_roHk) return false; }
     if (!s->ZoomBase(c, g_ro.b)) return false; g_ro.s = s; g_ro.c = c; g_ro.d = d; g_ro.t = GetTickCount(); g_ro.st = 1; PostThreadMessageA(GetCurrentThreadId(), g_roId, 0, 0); return true;
 }

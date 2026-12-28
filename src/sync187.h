@@ -31,42 +31,42 @@ static bool SyOut(CPlugIn *pl, char m[][72], int n) {
 }
 static void SyItem(char *o, int &k, const Strip &s, bool below) {
     if (k > 420) return; if (k && o[k - 1] != '/') o[k++] = ','; for (const char *p = s.cs; *p; p++) o[k++] = *p; if (s.box[0]) { o[k++] = '='; for (const char *p = s.box; *p; p++) o[k++] = *p; }
-    if (s.standManual) { o[k++] = '#'; for (const char *p = s.stand; *p; p++) o[k++] = *p; } if (s.arr == below && !s.veh) o[k++] = '!';
-    if (s.rwy) o[k++] = '*'; if (s.fl) { o[k++] = '^'; o[k++] = (char)('0' + s.fl); } if (s.veh) { o[k++] = '%'; for (const char *p = s.txt; *p; p++) o[k++] = *p == ' ' ? '_' : *p; }   // v201: na pista; V e L; viatura
+    if (s.standManual) { o[k++] = '#'; for (const char *p = s.stand; *p; p++) o[k++] = *p; } if (s.arr == below) o[k++] = '!';
+    if (s.rwy) o[k++] = '*'; if (s.fl || s.hand) { o[k++] = '^'; o[k++] = (char)('0' + s.fl); if (s.hand) o[k++] = 'h'; }   // na pista; V e L; posta a mao neste sitio
 }
 static int SyPack(char ty, const char *o, int k, char m[][72]) {     // parte o texto em recados de 50 letras
     const int C = 50; int n = (k + C - 1) / C; if (n > 9) n = 9; const char q = SyA[g_syN % 36];
     for (int i = 0; i < n; i++) { char *z = m[i]; int j = 0; for (const char *p = "LFR/"; *p; p++) z[j++] = *p; z[j++] = ty; z[j++] = SyMe()[0]; z[j++] = SyMe()[1]; z[j++] = q; z[j++] = (char)('1' + i); z[j++] = (char)('0' + n); z[j++] = '/'; for (int c = i * C; c < k && c < (i + 1) * C; c++) z[j++] = o[c]; z[j] = 0; } return n;
 }
 static bool SySend(CPlugIn *pl) {
-    static char o[520], m[9][72]; int k = 0; const DWORD now = GetTickCount(); for (int i = 0; i < g_na; i++) SyItem(o, k, g_above[i], false); o[k++] = '/'; for (int i = 0; i < g_nb; i++) SyItem(o, k, g_below[i], true); o[k++] = '/';
+    static char o[520], m[9][72]; int k = 0; const DWORD now = GetTickCount(); for (int i = 0; i < g_na; i++) SyItem(o, k, g_above[i], false); o[k++] = '/'; { const int a = SqAct(); for (int i = 0; i < g_nb; i++) { const Strip &z = g_below[i]; if (i < a || z.box[0] || z.standManual || z.fl) SyItem(o, k, z, true); } } o[k++] = '/';   // as paradas sao iguais em todos: nao e preciso manda-las
     for (int i = 0; i < 32; i++) { const Dismiss &d = g_dismiss[i]; if (!d.used || !d.man || now - d.t > 1800000 || k > 430) continue; if (o[k - 1] != '/') o[k++] = ','; for (const char *p = d.cs; *p; p++) o[k++] = *p; } o[k] = 0;
     const int n = SyPack('Q', o, k, m); if (!SyOut(pl, m, n)) return false; g_syN++; return true;
 }
 static void SyApply(CPlugIn *pl) {                                      // ficar com a lista que chegou
-    struct It { char cs[12], bx[4], st[8], tx[24]; bool fl, sm, rw, vh; int vl; }; static It L[2][24]; static char X[16][12]; int n[2] = { 0, 0 }, nx = 0, sec = 0; g_syPn = false; const DWORD now = GetTickCount();
+    struct It { char cs[12], bx[4], st[8], tx[24]; bool fl, sm, rw, vh, hd; int vl; }; static It L[2][SQ_N]; static char X[16][12]; int n[2] = { 0, 0 }, nx = 0, sec = 0; g_syPn = false; const DWORD now = GetTickCount();
     for (const char *p = g_syPend;;) {
-        It t; t.cs[0] = t.bx[0] = t.st[0] = t.tx[0] = 0; t.fl = t.sm = t.rw = t.vh = false; t.vl = 0; int k = 0, md = 0; for (; *p && *p != ',' && *p != '/'; p++) {
-            const char c = *p; if (c == '=') { md = 1; k = 0; } else if (c == '#') { md = 2; k = 0; t.sm = true; } else if (c == '!') t.fl = true; else if (c == '*') t.rw = true; else if (c == '%') { md = 3; k = 0; t.vh = true; } else if (c == '^') md = 4; else if (md == 4) { if (c >= '0' && c <= '3') t.vl = c - '0'; }
+        It t; t.cs[0] = t.bx[0] = t.st[0] = t.tx[0] = 0; t.fl = t.sm = t.rw = t.vh = t.hd = false; t.vl = 0; int k = 0, md = 0; for (; *p && *p != ',' && *p != '/'; p++) {
+            const char c = *p; if (c == '=') { md = 1; k = 0; } else if (c == '#') { md = 2; k = 0; t.sm = true; } else if (c == '!') t.fl = true; else if (c == '*') t.rw = true; else if (c == '%') { md = 3; k = 0; t.vh = true; } else if (c == '^') md = 4; else if (md == 4) { if (c >= '0' && c <= '3') t.vl = c - '0'; else if (c == 'h') t.hd = true; }
             else if (c > ' ' && c < 127) { char *d = md == 0 ? t.cs : md == 1 ? t.bx : md == 2 ? t.st : t.tx; if (k < (md == 0 ? 11 : md == 1 ? 3 : md == 2 ? 7 : 23)) { d[k++] = md == 3 && c == '_' ? ' ' : c; d[k] = 0; } }
         }
-        if (t.cs[0]) { if (sec < 2) { if (n[sec] < 24) L[sec][n[sec]++] = t; } else if (nx < 16) scpy(X[nx++], t.cs, 12); } if (!*p) break; if (*p == '/') sec++; p++;
+        if (t.cs[0] && !t.vh) { if (sec < 2) { if (n[sec] < SQ_N) L[sec][n[sec]++] = t; } else if (nx < 16) scpy(X[nx++], t.cs, 12); } if (!*p) break; if (*p == '/') sec++; p++;
     }
-    static Strip O[2][24], N[2][24]; int on[2] = { g_na, g_nb }, nn[2] = { 0, 0 }, sd, ix; for (int i = 0; i < g_na; i++) O[0][i] = g_above[i]; for (int i = 0; i < g_nb; i++) O[1][i] = g_below[i];
+    static Strip O[2][SQ_N], N[2][SQ_N]; int on[2] = { g_na, g_nb }, nn[2] = { 0, 0 }, sd, ix; for (int i = 0; i < g_na; i++) O[0][i] = g_above[i]; for (int i = 0; i < g_nb; i++) O[1][i] = g_below[i];
     for (int i = 0; i < nx; i++) { CFlightPlan f = pl->FlightPlanSelect(X[i]); if (SeqFind(X[i], sd, ix)) SeqTake(sd, ix); if (!IsDismissed(X[i])) DoDismiss(X[i], f.IsValid() ? f.GetGroundState() : "", true); }
     for (int s = 0; s < 2; s++) for (int i = 0; i < n[s]; i++) {
         const It &t = L[s][i]; Strip r; if (SeqFind(t.cs, sd, ix)) r = SeqTake(sd, ix);
-        else { if (!t.vh && !pl->FlightPlanSelect(t.cs).IsValid()) continue; Undismiss(t.cs); scpy(r.cs, t.cs, 12); r.stand[0] = r.box[0] = 0; r.arr = (s == 0) != t.fl; r.standManual = false; r.still = now; r.aut = r.arr; }
-        r.rwy = s == 0 && t.rw; if (!r.rwy) r.seen = false; r.veh = t.vh; r.fl = (unsigned char)t.vl; scpy(r.txt, t.tx, 24); if (r.veh) r.arr = false; scpy(r.box, t.bx, 4); if (t.sm) { scpy(r.stand, t.st, 8); r.standManual = true; } else if (r.standManual) { r.standManual = false; scpy(r.stand, r.arr ? StandOf(r.cs) : "", 8); if (!r.stand[0] && r.arr) scpy(r.stand, AutoStand(pl, r.cs), 8); }
-        if (nn[s] < 24) N[s][nn[s]++] = r;
+        else { if (!pl->FlightPlanSelect(t.cs).IsValid()) continue; Undismiss(t.cs); scpy(r.cs, t.cs, 12); r.stand[0] = r.box[0] = 0; r.arr = (s == 0) != t.fl; r.standManual = false; r.still = r.pos = now; r.aut = r.arr; }
+        r.rwy = s == 0 && t.rw; if (!r.rwy) r.seen = false; r.fl = (unsigned char)t.vl; r.hand = s == 1 && t.hd; scpy(r.box, t.bx, 4); if (t.sm) { scpy(r.stand, t.st, 8); r.standManual = true; if (!r.arr) { DepStand *d = DepStandGet(r.cs, true); if (d) { scpy(d->st, t.st, 8); d->man = true; } } } else if (r.standManual) { r.standManual = false; scpy(r.stand, r.arr ? StandOf(r.cs) : "", 8); if (!r.stand[0] && r.arr) scpy(r.stand, AutoStand(pl, r.cs), 8); }
+        if (nn[s] < SQ_N) N[s][nn[s]++] = r;
     }
     for (int s = 0; s < 2; s++) for (int i = 0; i < on[s]; i++) {        // as que so ha aqui (ainda nao entraram no outro): a seguir a fita que tinham antes
-        if (!SeqFind(O[s][i].cs, sd, ix) || nn[s] >= 24) continue; int at = 0; for (int j = i - 1; j >= 0 && !at; j--) for (int q = 0; q < nn[s] && !at; q++) if (ieq(N[s][q].cs, O[s][j].cs)) at = q + 1;
+        if (!SeqFind(O[s][i].cs, sd, ix) || nn[s] >= SQ_N) continue; int at = 0; if (s && !O[s][i].act && !O[s][i].hand) at = nn[s]; else for (int j = i - 1; j >= 0 && !at; j--) for (int q = 0; q < nn[s] && !at; q++) if (ieq(N[s][q].cs, O[s][j].cs)) at = q + 1;
         const Strip r = SeqTake(sd, ix); for (int q = nn[s]; q > at; q--) N[s][q] = N[s][q - 1]; N[s][at] = r; nn[s]++;
     }
-    { int w = 0; static Strip T[24]; for (int z = 0; z < 2; z++) for (int i = 0; i < nn[0]; i++) if (N[0][i].rwy == (z == 1)) T[w++] = N[0][i]; for (int i = 0; i < w; i++) N[0][i] = T[i]; }   // as da pista no fim
+    { int w = 0; static Strip T[SQ_N]; for (int z = 0; z < 2; z++) for (int i = 0; i < nn[0]; i++) if (N[0][i].rwy == (z == 1)) T[w++] = N[0][i]; for (int i = 0; i < w; i++) N[0][i] = T[i]; }   // as da pista no fim
     g_na = nn[0]; g_nb = nn[1]; for (int i = 0; i < g_na; i++) g_above[i] = N[0][i]; for (int i = 0; i < g_nb; i++) g_below[i] = N[1][i];
-    g_syHave = Nz(now); g_syMine = false; RefreshAllLfr();
+    SqTidy(pl); g_syHave = Nz(now); g_syMine = false; RefreshAllLfr();
 }
 // ---- v190: as outras mudancas (kv190.h): "chave=valor;chave=valor;..." com _ em vez de espaco
 static void KvApply(const char *k, const char *v) {                    // chegou uma mudanca de outro controlador

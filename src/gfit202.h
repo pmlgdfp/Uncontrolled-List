@@ -1,6 +1,6 @@
     // ===================== v202: no radar de solo nada fica por cima do mapa do aeroporto nem de outra janela =====================
     // O mapa e visto por colunas do ecra: do cimo ao fundo do que a pista, os caminhos e as stands ocupam. As janelas vao para o sitio livre mais perto do seu; se nao couberem, encolhem.
-    enum { GM_N = 160, GW_F = 6 };                                        // colunas; fitas para que se guarda espaco
+    enum { GM_N = 160 };                                                  // colunas
     int gmT[GM_N], gmB[GM_N], gmX = 0, gmW = 12, gwN = 0, gwWait = 0; bool gmOk = false; DWORD gmAt = 0; RECT gwR[6];
     void GmAdd(double la, double lo, double m, double ppn) {              // um ponto do mapa, com m metros a volta
         const POINT p = ConvertCoordFromPositionToPixel(P(la, lo)); const int r = (int)(m / 1852.0 * ppn + 0.5); if (p.x + r < gmX) return;
@@ -32,7 +32,7 @@
         for (int b = Y; b >= GwTop(); b -= st) for (int a = X; a >= ra.left + 3; a -= st) { const int d = (a > ax ? a - ax : ax - a) + (b > ay ? b - ay : ay - b); if ((best < 0 || d < best) && GwFree(a, b, w, h)) { best = d; x = a; y = b; } } return best >= 0;
     }
     void SqPlace() {
-        RECT ra = GetRadarArea(); if (ra.right - ra.left < 900 || ra.bottom - ra.top < 500) return; if (ground && MA() && vwSt < 2 && ++gwWait < 60) { RequestRefresh(); return; }   // primeiro o mapa vai para o sitio dele
+        RECT ra = GetRadarArea(); if (ra.right - ra.left < 900 || ra.bottom - ra.top < 500) return; if (ground && X(MX_MOU) && vwSt < 2 && ++gwWait < 60) { RequestRefresh(); return; }   // primeiro o mapa vai para o sitio dele
         GmScan(); gwN = 0; SqMax(); const int R = ra.right - 3, B = ra.bottom - 3; int x, y, ux, uy, h = SeqHeight(); ArSpot(ux, uy);
         // 1) DEP / ARR List e temporizador: ficam onde estao, se nao taparem nada
         bool ok = !tOn || GwFree(tx, ty, TM_W, h); if (ok && tOn) GwPut(tx, ty, TM_W, h); ok = ok && (!aOn || GwFree(ux, uy, AR_W, h)); if (ok && aOn) GwPut(ux, uy, AR_W, h);
@@ -43,22 +43,22 @@
             }
             SaveInt("LFR_AR_x", ux); SaveInt("LFR_AR_y", uy); SaveInt("LFR_T_x", tx); SaveInt("LFR_T_y", ty); SaveInt("LFR_S_k", g_sk); SaveInt("LFR_S_ra", g_rowsA); SaveInt("LFR_S_rb", g_rowsB);
         }
-        // 2) fitas: as maiores que couberem, encostadas a lista e ao fundo
+        // 2) RWY Sequence: ao lado da lista e a mesma altura; se nao couber, com espaco para menos fitas, e so no fim mais pequena
         if (sOn) {
-            const int E = (aOn ? ux : tOn ? tx : R + 6) - 6; bool f = false; int q = 0;
-            for (int n = GW_F; n >= 2 && !f; n -= 2) for (q = 100; q >= (n > 2 ? 75 : 60) && !f; q -= 5) { const int w = SB_W * q / 100, H = (107 + n * SB_P) * q / 100; f = GwFind(w, H, E - w, B - H, x, y); if (f) { sx = x; sy = y; g_sqk = q; GwPut(x, y, w, H); } }
-            if (!f) { g_sqk = 60; sx = E - SB_W * 60 / 100; if (sx < ra.left) sx = ra.left; sy = B - 266 * 60 / 100; } SaveInt("LFR_S_x", sx); SaveInt("LFR_S_y", sy); SaveInt("LFR_S_q", g_sqk);
+            const int E = (aOn ? ux : tOn ? tx : R + 6) - 6; bool f = false; int k = 100, a = g_rowsA, b = g_rowsB;
+            for (;;) { const int w = SB_W * k / 100, H = (SB_T + 10 + (a + b) * SB_P) * k / 100; f = GwFind(w, H, E - w, aOn ? uy : tOn ? ty : B - H, x, y); if (f) break; if (b > 6) b--; else if (a > 3) a--; else if (k > 80) k -= 5; else { x = E - w; y = B - H; break; } }
+            if (x < ra.left) x = ra.left; sx = x; sy = y; g_sqk = g_sqe = k; g_sqA = a; g_sqB = b; GwPut(x, y, SB_W * k / 100, (SB_T + 10 + (a + b) * SB_P) * k / 100); SaveInt("LFR_S_x", sx); SaveInt("LFR_S_y", sy); SaveInt("LFR_S_qk", g_sqk); SaveInt("LFR_S_qa", g_sqA); SaveInt("LFR_S_qb", g_sqB);
         }
         // 3) janela APP: fica como esta, ou a maior que couber, com a mesma vista
         if (ground && apOn && g_faro && M(MD_APPW) && !GwFree(apx, apy, apw, ApH())) {
             int k = ApH() * 100 / (apw > 0 ? apw : 1); if (k < 42) k = 42; if (k > 62) k = 62; bool f = false;
             for (int w = apw < 1000 ? apw : 1000; w >= 260 && !f; w -= 20) { f = GwFind(w, w * k / 100, ra.left + 3, B - w * k / 100, x, y, 10); if (f) { apS = apS * w / apw; apx = x; apy = y; apw = w; aph = w * k / 100; ApSave(); } }
         }
-        SaveInt("LFR_S_v", 6); sqFit = false; RequestRefresh();
+        SaveInt("LFR_S_v", 7); sqFit = false; RequestRefresh();
     }
-    // tamanho com que se desenham agora: o escolhido, ou o que couber sem tapar o que esta por baixo
+    // ate onde pode ir a RWY Sequence sem tapar o que esta por baixo dela
     void SqScale() {
-        RECT ra = GetRadarArea(); if (!gmAt || GetTickCount() - gmAt > 1000) GmScan(); const int W = SB_W * g_sqk / 100, m = sy + 160 * g_sqk / 100; sqLim = ra.bottom - 2; const auto lim = [&](bool on, int x, int y, int w) { if (on && x < sx + W && x + w > sx && y >= m && y - 4 < sqLim) sqLim = y - 4; };
+        RECT ra = GetRadarArea(); if (!gmAt || GetTickCount() - gmAt > 1000) GmScan(); const int W = SB_W * g_sqk / 100, m = sy + (SqTop(4) + 2 * SB_P) * g_sqk / 100; sqLim = ra.bottom - 2; const auto lim = [&](bool on, int x, int y, int w) { if (on && x < sx + W && x + w > sx && y >= m && y - 4 < sqLim) sqLim = y - 4; };
         int ux, uy; ArSpot(ux, uy); lim(tOn, tx, ty, TM_W); lim(aOn, ux, uy, AR_W); lim(ground && apOn && g_faro && M(MD_APPW), apx, apy, apw); if (gmOk) for (int c = sx > gmX ? (sx - gmX) / gmW : 0; c <= (sx + W - gmX) / gmW && c < GM_N; c++) if (gmT[c] >= m && gmT[c] - 3 < sqLim) sqLim = gmT[c] - 3;
-        const int need = SqTop(5); g_sqe = g_sqk; if (need * g_sqe / 100 > sqLim - sy) g_sqe = (sqLim - sy) * 100 / need; if (g_sqe < 60) g_sqe = g_sqk < 60 ? g_sqk : 60;
+g_sqe = g_sqk;
     }
