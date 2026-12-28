@@ -4,6 +4,7 @@
 //  Vai pelo scratch pad, como o Ground Radar faz com as stands ("GRP/S/201"): poe-se o texto num voo e logo a seguir o que la estava. O EuroScope so deixa faze-lo num voo que
 //  ninguem tem ou que e meu; por isso escolhe-se primeiro um das fitas, no chao e sem texto. .LFRSYNC liga / desliga.
 //   LFR/Q<quem 2><conta 1><parte 1><partes 1>/<texto>     LFR/R<quem 2> = "mandem-me a lista"
+//   v209: fora de Faro vai em minusculas e com o aeroporto, LFR/q<ICAO>...: cada um so liga ao que e do seu aeroporto. Cada parte do plugin so aplica o que e dela.
 //   texto = acima da linha, de cima para baixo / abaixo / tiradas a mao. Fita = indicativo [=letras do quadrado] [#stand escolhida a mao] [! = partida acima da linha, chegada abaixo]
 // ======================================================================
 static bool g_syTx = false, g_syPn = false; static char g_syMe[3] = "", g_syPend[520] = ""; static int g_syN = 0; static DWORD g_syRe = 0, g_syHave = 0; static bool g_syMine = false;
@@ -34,9 +35,10 @@ static void SyItem(char *o, int &k, const Strip &s, bool below) {
     if (s.standManual) { o[k++] = '#'; for (const char *p = s.stand; *p; p++) o[k++] = *p; } if (s.arr == below) o[k++] = '!';
     if (s.rwy) o[k++] = '*'; if (s.fl || s.hand) { o[k++] = '^'; o[k++] = (char)('0' + s.fl); if (s.hand) o[k++] = 'h'; }   // na pista; V e L; posta a mao neste sitio
 }
+static int SyHead(char *z, char ty) { int j = 0; for (const char *p = "LFR/"; *p; p++) z[j++] = *p; const bool f = ieq(g_apt, "LPFR"); z[j++] = f ? ty : (char)(ty + 32); if (!f) for (int i = 0; i < 4; i++) z[j++] = g_apt[i]; return j; }
 static int SyPack(char ty, const char *o, int k, char m[][72]) {     // parte o texto em recados de 50 letras
-    const int C = 50; int n = (k + C - 1) / C; if (n > 9) n = 9; const char q = SyA[g_syN % 36];
-    for (int i = 0; i < n; i++) { char *z = m[i]; int j = 0; for (const char *p = "LFR/"; *p; p++) z[j++] = *p; z[j++] = ty; z[j++] = SyMe()[0]; z[j++] = SyMe()[1]; z[j++] = q; z[j++] = (char)('1' + i); z[j++] = (char)('0' + n); z[j++] = '/'; for (int c = i * C; c < k && c < (i + 1) * C; c++) z[j++] = o[c]; z[j] = 0; } return n;
+    const int C = ieq(g_apt, "LPFR") ? 50 : 46; int n = (k + C - 1) / C; if (n > 9) n = 9; const char q = SyA[g_syN % 36];
+    for (int i = 0; i < n; i++) { char *z = m[i]; int j = SyHead(z, ty); z[j++] = SyMe()[0]; z[j++] = SyMe()[1]; z[j++] = q; z[j++] = (char)('1' + i); z[j++] = (char)('0' + n); z[j++] = '/'; for (int c = i * C; c < k && c < (i + 1) * C; c++) z[j++] = o[c]; z[j] = 0; } return n;
 }
 static bool SySend(CPlugIn *pl) {
     static char o[520], m[9][72]; int k = 0; const DWORD now = GetTickCount(); for (int i = 0; i < g_na; i++) SyItem(o, k, g_above[i], false); o[k++] = '/'; { const int a = SqAct(); for (int i = 0; i < g_nb; i++) { const Strip &z = g_below[i]; if (i < a || z.box[0] || z.standManual || z.fl) SyItem(o, k, z, true); } } o[k++] = '/';   // as paradas sao iguais em todos: nao e preciso manda-las
@@ -70,6 +72,7 @@ static void SyApply(CPlugIn *pl) {                                      // ficar
 }
 // ---- v190: as outras mudancas (kv190.h): "chave=valor;chave=valor;..." com _ em vez de espaco
 static void KvApply(const char *k, const char *v) {                    // chegou uma mudanca de outro controlador
+    if (!M(k[0] == 'C' ? MD_SLOT : k[0] == 'V' ? MD_RTE : k[0] == 'P' ? MD_SEQ | MD_ARR | MD_APPW | MD_DEP : k[0] == 'T' || k[0] == 'N' ? MD_APPS : MD_ATIS)) return;
     KvPut(k, v, false);
     if (k[0] == 'C' && !k[1]) { int a[3] = { -1, -1, -1 }, i = 0; for (const char *p = v; *p && i < 3; i++) { a[i] = stoi(p); while (*p && *p != '/') p++; if (*p) p++; } if (a[0] >= 0 && a[0] <= 60) g_capRate = a[0]; if (a[1] >= 1 && a[1] <= 60) g_capArr = a[1]; if (a[2] >= 0 && a[2] <= 2) g_bravoMode = a[2]; }
     else if (k[0] == 'V') { for (int i = g_nVc - 1; i >= 0; i--) if (ieq(g_vc[i].cs, k + 1)) VcDel(i); }
@@ -93,7 +96,9 @@ static void KvScan() {                                                  // slots
     char v[24]; int k = AtI(v, 0, g_capRate, 24); k = AtC(v, k, "/", 24); k = AtI(v, k, g_capArr, 24); k = AtC(v, k, "/", 24); AtI(v, k, g_bravoMode, 24); if (!KvFind("C")) KvPut("C", v, false); else KvSet("C", v);
 }
 static void SyIn(CPlugIn *pl, const char *s) {                         // s = o que vem depois de "LFR/"
+    char z0[80]; if (s[0] >= 'a' && s[0] <= 'z') { if (ieq(g_apt, "LPFR")) return; for (int i = 0; i < 4; i++) if (upc(s[1 + i]) != g_apt[i]) return; z0[0] = (char)(s[0] - 32); scpy(z0 + 1, s + 5, 78); s = z0; } else if (!ieq(g_apt, "LPFR")) return;
     if (g_syTx || !g_syOn || (s[0] != 'Q' && s[0] != 'R' && s[0] != 'K') || !s[1] || !s[2] || (s[1] == SyMe()[0] && s[2] == SyMe()[1])) return; const DWORD now = GetTickCount();
+    if (s[0] == 'Q' && !M(MD_SEQ)) return;
     if (s[0] == 'R') { if ((g_syHave && g_na + g_nb > 0) || KvAny()) g_syRe = Nz(now + (g_syMine ? 200 : 2500 + 900 * AuRank(pl->ControllerMyself().GetCallsign()))); return; }   // responde quem mudou a lista por ultimo; se ja ca nao estiver, outro
     const int p = s[3] ? s[4] - '1' : -1, n = p >= 0 ? s[5] - '0' : 0; if (p < 0 || p > 8 || n < 1 || n > 9 || p >= n || s[6] != '/') return;
     if (g_syIn.ty != s[0] || g_syIn.w[0] != s[1] || g_syIn.w[1] != s[2] || g_syIn.q != s[3] || g_syIn.tot != n || now - g_syIn.t > 15000) { g_syIn.ty = s[0]; g_syIn.w[0] = s[1]; g_syIn.w[1] = s[2]; g_syIn.q = s[3]; g_syIn.tot = n; g_syIn.got = 0; }
@@ -102,11 +107,12 @@ static void SyIn(CPlugIn *pl, const char *s) {                         // s = o 
     int k = 0; for (int i = 0; i < n; i++) for (const char *q = g_syIn.b[i]; *q && k < 518; q++) g_syPend[k++] = *q; g_syPend[k] = 0; g_syIn.got = 0; g_syPn = true; g_syRe = 0; if (!g_dragCs[0]) SyApply(pl);
 }
 static void SyTick(CPlugIn *pl) {                                       // 1 vez por segundo
-    static DWORD since = 0, askAt = 0; static int ask = 0; CController me = pl->ControllerMyself(); const DWORD now = GetTickCount(); const int ct = pl->GetConnectionType();
+    static DWORD since = 0, askAt = 0; static int ask = 0; static char ap[5] = ""; if (!ieq(ap, g_apt)) { if (ap[0]) { for (int i = 0; i < KV_N; i++) g_kv[i].k[0] = 0; g_kvAt = g_syHave = 0; g_syMine = false; since = g_syAt = g_syRe = 0; ask = 0; g_syPn = false; } scpy(ap, g_apt, 5); }   // mudou de aeroporto: o que havia era do outro
+    CController me = pl->ControllerMyself(); const DWORD now = GetTickCount(); const int ct = pl->GetConnectionType();
     if (!g_syOn || ct == CONNECTION_TYPE_NO || ct == CONNECTION_TYPE_PLAYBACK || !me.IsValid() || !me.IsController()) { since = g_syAt = g_syRe = 0; ask = 0; g_syPn = false; return; } if (!since) since = Nz(now);
     if (g_syPn && !g_dragCs[0]) SyApply(pl);
-    if (ask < 4 && now - since > 12000 && now - askAt > 5000) { askAt = now; static char m[1][72]; int j = 0; for (const char *p = "LFR/R"; *p; p++) m[0][j++] = *p; m[0][j++] = SyMe()[0]; m[0][j++] = SyMe()[1]; m[0][j] = 0; ask = g_syAt || g_syHave || SyOut(pl, m, 1) ? 4 : ask + 1; }   // acabei de entrar: peco a lista (se ainda nao a tenho)
+    if (ask < 4 && now - since > 12000 && now - askAt > 5000) { askAt = now; static char m[1][72]; int j = SyHead(m[0], 'R'); m[0][j++] = SyMe()[0]; m[0][j++] = SyMe()[1]; m[0][j] = 0; ask = g_syAt || g_syHave || SyOut(pl, m, 1) ? 4 : ask + 1; }   // acabei de entrar: peco a lista (se ainda nao a tenho)
     if (g_syRe && (int)(now - g_syRe) >= 0) { g_syRe = 0; if (g_na + g_nb > 0) SySend(pl); KvAll(pl); g_kvTx = now - 1500; }
-    KvScan(); if (g_kvAt && now - g_kvAt > 700 && now - g_kvTx > 2500) { g_kvTx = now; if (KvFlush(pl)) g_kvAt = 0; else if (now - g_kvAt > 120000) g_kvAt = 0; }   // sem nenhum voo por onde mandar: tenta durante dois minutos
+    if (M(MD_SLOT) && (g_std || KvFind("C") || (g_capRate > 0 && !(g_capDef && !g_faro)))) KvScan(); if (g_kvAt && now - g_kvAt > 700 && now - g_kvTx > 2500) { g_kvTx = now; if (KvFlush(pl)) g_kvAt = 0; else if (now - g_kvAt > 120000) g_kvAt = 0; }   // sem nenhum voo por onde mandar: tenta durante dois minutos
     if (g_syAt && !g_dragCs[0] && !g_bxCs[0]) { if (SySend(pl)) { g_syAt = 0; g_syHave = Nz(now); g_syMine = true; } else if (now - g_syAt > 60000) g_syAt = 0; }   // sem nenhum voo por onde mandar: tenta durante um minuto
 }

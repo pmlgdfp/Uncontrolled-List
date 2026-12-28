@@ -440,7 +440,7 @@ public:
         if (istarts(cmd, ".LFRAIRPORT")) { const char *q = cmd + 11; while (*q == ' ') q++; AptCmd(GetPlugIn(), q); return true; }
         if (!MA() && istarts(cmd, ".LFR")) {              // so os comandos das partes que estao ligadas
             static const struct { const char *c; int m; } K[] = { { ".LFRTEMPO", MD_TIM }, { ".LFRTIMER", MD_TIM }, { ".LFRDEP", MD_DEP }, { ".LFRUNC", MD_UNC }, { ".LFRTML", MD_TML }, { ".LFRLOST", MD_LOST }, { ".LFRCLOCK", MD_CLK }, { ".LFREXT", MD_EXT },
-                { ".LFRSENSOR", MD_SEN }, { ".LFRSECT", MD_SEC }, { ".LFRETWR", MD_ETW }, { ".LFR2ND", MD_S2 }, { ".LFRMSG", MD_MSG }, { ".LFRCAP", MD_SLOT }, { ".LFRSLOTS", MD_SLW }, { ".LFRBOPEN", MD_SLOT }, { ".LFRBCLSD", MD_SLOT }, { ".LFRBAUTO", MD_SLOT }, { ".LFRFULL", MD_FULL }, { ".LFRMET", MD_MET }, { ".LFRSTCA", MD_STCA }, { ".LFRNOTAM", MD_NOT }, { ".LFRFINAL", MD_SEQ }, { ".LFRTRF", MD_TRF }, { ".LFRSEQ", MD_SEQ }, { ".LFRRWY", MD_SEQ }, { ".LFRTIDY", MD_SEQ | MD_ARR | MD_TIM | MD_APPW }, { ".LFRATIS", MD_ATIS }, { ".LFRAPP", MD_APPW }, { ".LFRARR", MD_ARR }, { ".LFRPOS", MD_POS } };
+                { ".LFRSENSOR", MD_SEN }, { ".LFRSECT", MD_SEC }, { ".LFRETWR", MD_ETW }, { ".LFR2ND", MD_S2 }, { ".LFRMSG", MD_MSG }, { ".LFRCAP", MD_SLOT }, { ".LFRSLOTS", MD_SLW }, { ".LFRBOPEN", MD_SLOT }, { ".LFRBCLSD", MD_SLOT }, { ".LFRBAUTO", MD_SLOT }, { ".LFRFULL", MD_FULL }, { ".LFRMET", MD_MET }, { ".LFRSTCA", MD_STCA }, { ".LFRNOTAM", MD_NOT }, { ".LFRFINAL", MD_SEQ }, { ".LFRTRF", MD_TRF }, { ".LFRSEQ", MD_SEQ }, { ".LFRRWY", MD_SEQ }, { ".LFRTIDY", MD_SEQ | MD_ARR | MD_TIM | MD_APPW }, { ".LFRATIS", MD_ATIS }, { ".LFRAPP", MD_APPW }, { ".LFRARR", MD_ARR }, { ".LFRPOS", MD_POS }, { ".LFRSYNC", MD_SEQ | MD_ATIS | MD_RTE | MD_APPS | MD_APPW | MD_SLW } };
             static const struct { const char *c; int m; } Q[] = { { ".LFRTERM", MX_GND }, { ".LFRBAR", MX_BAR }, { ".LFRAUTO", MX_AUT }, { ".LFRMAPSOK", MX_UPD } };
             bool ok = false; for (const auto &k : K) if (istarts(cmd, k.c) && M(k.m)) ok = true; for (const auto &k : Q) if (istarts(cmd, k.c) && X(k.m)) ok = true; if (!ok) return false;
         }
@@ -465,7 +465,7 @@ public:
         if (istarts(cmd, ".LFRHELP")) { LfrSay(GetPlugIn(), "Message", LFR_NAME, ".LFRATIS, .LFRNOTAM, .LFRSTCA, .LFRDEP .LFRUNC .LFRTML .LFRLOST (lists), .LFRCLOCK, .LFREXT, .LFRSENSOR, .LFRTIMER 180, .LFRARR, .LFRSEQ (.LFRSEQ 90 = size in %), .LFRRWY (runway alerts), .LFRTIDY (ground radar: put the windows clear of the map), .LFRFINAL 10, .LFRTRF 315, .LFRCAP 30 20, .LFRBOPEN / .LFRBCLSD / .LFRBAUTO (TWY B), .LFRAPP, .LFRMET, .LFRNOTAM, .LFRTERM, .LFRPOS, .LFRMSG (Message Window), .LFRSECT .LFRETWR (lists), .LFR2ND (second radar) .LFRAUTO (automatic CFL and SSR code on/off) .LFRSYNC (RWY Sequence shared with other controllers on/off). Ctrl+F2...F12 = keys of the real keyboard", true, true, false, false, false); return true; }
         if (istarts(cmd, ".LFR2ND")) { if (!ground) { s2On = !s2On; S2Save(); RequestRefresh(); } return true; }
         if (istarts(cmd, ".LFRBAR")) { g_barOn = !g_barOn; g_barTry = 0; g_barAt = 0; SaveInt("LFR_BAR", g_barOn ? 0 : 1); return true; }   // a barra de baixo do EuroScope
-        if (istarts(cmd, ".LFRSYNC")) { g_syOn = !g_syOn; JanSet(false, "LFR_SYNC", g_syOn ? 1 : 0); LfrSay(GetPlugIn(), "Message", LFR_NAME, g_syOn ? "RWY Sequence shared with other controllers: ON" : "RWY Sequence shared with other controllers: OFF", true, false, false, false, false); return true; }
+        if (istarts(cmd, ".LFRSYNC")) { g_syOn = !g_syOn; JanSet(false, "LFR_SYNC", g_syOn ? 1 : 0); LfrSay(GetPlugIn(), "Message", LFR_NAME, g_syOn ? "Shared with other controllers: ON" : "Shared with other controllers: OFF", true, false, false, false, false); return true; }
         if (istarts(cmd, ".LFRAUTO")) { g_auOn = !g_auOn; JanSet(false, "LFR_AUTO", g_auOn ? 1 : 0); LfrSay(GetPlugIn(), "Message", LFR_NAME, g_auOn ? "Automatic CFL and SSR code for departures: ON" : "Automatic CFL and SSR code for departures: OFF", true, false, false, false, false); return true; }
         if (istarts(cmd, ".LFRMSG")) { gOn = !gOn; SaveInt("LFR_G_on", gOn ? 1 : 0); RequestRefresh(); return true; }
         if (istarts(cmd, ".LFRCAP")) {   // .LFRCAP 30 20 = movimentos/hora no total e so de chegadas; 0 = sem slots
@@ -725,7 +725,7 @@ public:
         if (pOn) DrawPositions(hDC); if (slOn) DrawSlots(hDC);
         if (sOn) DrawSeq(hDC);
         if (aOn) DrawArrList(hDC);
-        if (!ground) { if (X(MX_MOU)) RClickRefresh(hDC, Phase); if (M(MD_RTE)) CvEnd(this, hDC); if (all) TlPass(); }
+        if (!ground) { if (X(MX_MOU)) RClickRefresh(hDC, Phase); if (M(MD_RTE)) CvEnd(this, hDC); if (all || M(MD_RTE | MD_STCA | MD_VFR | MD_LAB)) TlPass(); }
     }
 
     // -------------------------------------------------------------- desenho comum
@@ -1326,7 +1326,7 @@ void CLfrPlugin::OnTimer(int Counter) {
     if (X(MX_GND) && Counter % 2 == 0) TermUpdate(this);      // fim do voo na aterragem
     if (M(MD_SLOT) && Counter % 10 == 5) CtotWarn(this);       // aviso: janela do CTOT quase a acabar
     UpdateDepartures();
-    if (lp) { SpTick(); SuTick(this); } else { if (M(MD_TMA)) SuTick(this); if (X(MX_GND)) GfTick(this); if (!all && X(MX_MOU | MX_AUP | MX_TSF) && Counter % 4 == 3) LnTick(this); } if (M(MD_SEQ)) { SeqUpdate(this); bool op = false; for (int i = 0; i < 24; i++) if (g_screens[i] && g_screens[i]->sOn) op = true; RwTick(this, op); static int up = 0; if (g_dragCs[0] && !(GetKeyState(1) & 0x8000)) { if (++up > 2) { g_dragCs[0] = 0; g_dragScr = 0; up = 0; } } else up = 0; } if (all) SyTick(this);
+    if (lp) { SpTick(); SuTick(this); } else { if (M(MD_TMA)) SuTick(this); if (X(MX_GND)) GfTick(this); if (!all && X(MX_MOU | MX_AUP | MX_TSF) && Counter % 4 == 3) LnTick(this); } if (M(MD_SEQ)) { SeqUpdate(this); bool op = false; for (int i = 0; i < 24; i++) if (g_screens[i] && g_screens[i]->sOn) op = true; RwTick(this, op); static int up = 0; if (g_dragCs[0] && !(GetKeyState(1) & 0x8000)) { if (++up > 2) { g_dragCs[0] = 0; g_dragScr = 0; up = 0; } } else up = 0; } if (all || M(MD_SEQ | MD_ATIS | MD_RTE | MD_APPS | MD_APPW | MD_SLW)) SyTick(this);
     if (X(MX_AUP) && (lp || !all)) AupTick(); if (M(MD_APPS)) ExTick(this, Counter);                       // dados para as janelas a parte
     for (int i = 0; i < 24; i++)
         if (g_screens[i] && (g_screens[i]->sOn || g_screens[i]->aOn) && !g_screens[i]->tOn) g_screens[i]->RequestRefresh();
