@@ -21,10 +21,10 @@
         }
     }
     // as janelas do proprio Ground Radar (as definicoes dele, gerais e do aeroporto): as nossas nao abrem por cima delas. So nas partes: no plugin completo essas janelas estao fechadas
-    RECT grR[8]; bool grOn[8] = { false, false, false, false, false, false, false, false };
+    RECT grR[9]; bool grOn[9] = { false, false, false, false, false, false, false, false, false };
     void GrWins() {
-        for (int i = 0; i < 8; i++) grOn[i] = false; if (!ground || (MA() && g_std)) return; char p[340]; void *gr = GetModuleHandleA("GRplugin.dll"); if (!gr) return; int k = (int)GetModuleFileNameA((HANDLE)gr, p, 290); while (k > 0 && p[k - 1] != '\\') k--;
-        static const struct { const char *k; int s, on, w, h; } K[9] = { { "Window_METAR=", 0, 0, 310, 76 }, { "Window_QNH=", 1, 0, 110, 70 }, { "Window_APP=", 2, 1, 400, 200 }, { "Window_WindRose=", 3, 1, 226, 215 }, { "List_Arrival=", 4, 0, 230, 240 }, { "List_Stand=", 5, 0, 140, 330 }, { "List_Alerts=", 6, 0, 260, 120 }, { "List_Inbound=", 7, 1, 224, 240 }, { "List_Inbound_DefPos=", 7, -1, 224, 240 } };
+        for (int i = 0; i < 9; i++) grOn[i] = false; if (!ground || (MA() && g_std)) return; char p[340]; void *gr = GetModuleHandleA("GRplugin.dll"); if (!gr) return; int k = (int)GetModuleFileNameA((HANDLE)gr, p, 290); while (k > 0 && p[k - 1] != '\\') k--;
+        static const struct { const char *k; int s, on, w, h; } K[10] = { { "Window_RVR=", 8, 0, 180, 50 }, { "Window_METAR=", 0, 0, 310, 76 }, { "Window_QNH=", 1, 0, 110, 70 }, { "Window_APP=", 2, 1, 400, 200 }, { "Window_WindRose=", 3, 1, 226, 215 }, { "List_Arrival=", 4, 0, 230, 240 }, { "List_Stand=", 5, 0, 252, 352 }, { "List_Alerts=", 6, 0, 260, 120 }, { "List_Inbound=", 7, 1, 224, 240 }, { "List_Inbound_DefPos=", 7, -1, 224, 240 } };
         for (int f = 0; f < 2; f++) {
             MCpy(p + k, f ? "GRpluginSettingsLocal.txt" : "GRpluginSettings.txt", 40); HANDLE h = MRawOpen(p, false); if (!h) continue; const DWORD n = GetFileSize(h, 0); char *b = n < 400000 ? (char *)HeapAlloc(GetProcessHeap(), 0, n + 2) : 0; DWORD rd = 0; if (b) { ReadFile(h, b, n, &rd, 0); b[rd] = 0; } CloseHandle(h); if (!b) continue;
             bool mine = true; for (const char *q = b; *q;) {
@@ -42,7 +42,7 @@
     bool GwFree(int x, int y, int w, int h) {
         RECT ra = GetRadarArea(); if (x < ra.left || x + w > ra.right || y < GwTop() || y + h > ra.bottom) return false;
         if (gmOk) for (int c = (x - gmX) / gmW; c <= (x + w - 1 - gmX) / gmW && c < GM_N; c++) if (y + h > gmT[c] && y < gmB[c]) return false;
-        for (int i = 0; i < 8; i++) if (grOn[i] && x < grR[i].right + 5 && x + w + 5 > grR[i].left && y < grR[i].bottom + 5 && y + h + 5 > grR[i].top) return false;
+        for (int i = 0; i < 9; i++) if (grOn[i] && x < grR[i].right + 5 && x + w + 5 > grR[i].left && y < grR[i].bottom + 5 && y + h + 5 > grR[i].top) return false;
         for (int i = 0; i < gwN; i++) if (x < gwR[i].right + 5 && x + w + 5 > gwR[i].left && y < gwR[i].bottom + 5 && y + h + 5 > gwR[i].top) return false; return true;
     }
     void GwPut(int x, int y, int w, int h) { if (gwN < 8) gwR[gwN++] = mkrect(x, y, x + w, y + h); }
@@ -69,8 +69,8 @@
         }
         // 2) RWY Sequence: ao lado da lista e a mesma altura; se nao couber, com espaco para menos fitas, e so no fim mais pequena
         if (sOn) {
-            const int E = (aOn ? ux : tOn ? tx : R + 6) - 6; bool f = false; int k = 100, a = g_rowsA, b = g_rowsB;
-            for (;;) { const int w = SB_W * k / 100, H = (SB_T + 10 + (a + b) * SB_P) * k / 100; f = GwFind(w, H, E - w, aOn ? uy : tOn ? ty : B - H, x, y); if (f) break; if (b > 6) b--; else if (a > 3) a--; else if (k > 80) k -= 5; else { x = E - w; y = B - H; break; } }
+            const int E = (aOn ? ux : tOn ? tx : R + 6) - 6; bool f = false; int k = 100, a = g_rowsA, b = g_rowsB; for (int ps = 0; ps < 2 && !f; ps++) { k = 100; a = g_rowsA; b = g_rowsB;   // primeiro perto do sitio dela, mesmo com menos linhas; so depois mais longe
+            for (;;) { const int w = SB_W * k / 100, H = (SB_T + 10 + (a + b) * SB_P) * k / 100; const int ay = aOn ? uy : tOn ? ty : B - H; f = GwFind(w, H, E - w, ay, x, y) && (ps || (x > E - w ? x - E + w : E - w - x) + (y > ay ? y - ay : ay - y) <= 450); if (f) break; if (b > 6) b--; else if (a > 3) a--; else if (k > 80) k -= 5; else { x = E - w; y = B - H; break; } } }
             if (x < ra.left) x = ra.left; sx = x; sy = y; g_sqk = g_sqe = k; g_sqA = a; g_sqB = b; GwPut(x, y, SB_W * k / 100, (SB_T + 10 + (a + b) * SB_P) * k / 100); SaveInt("LFR_S_x", sx); SaveInt("LFR_S_y", sy); SaveInt("LFR_S_qk", g_sqk); SaveInt("LFR_S_qa", g_sqA); SaveInt("LFR_S_qb", g_sqB);
         }
         if (slOn) { if (!GwFree(slx, sly, 306, 240) && GwFind(306, 240, slx, sly, x, y)) { slx = x; sly = y; SaveInt("LFR_SL_x", slx); SaveInt("LFR_SL_y", sly); } GwPut(slx, sly, 306, 240); }
