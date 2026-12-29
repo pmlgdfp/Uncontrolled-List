@@ -99,6 +99,9 @@ O principal é o [`lpfr.cpp`](lpfr.cpp): junta as partes todas e recebe os cliqu
 |---|---|
 | [`tower/sequence.h`](tower/sequence.h) | As regras das fitas: quem entra, quando sai e por que ordem. |
 | [`tower/rwy_sequence.h`](tower/rwy_sequence.h) | A janela RWY Sequence. |
+| [`tower/line_up_behind.h`](tower/line_up_behind.h) | Line up behind: a partida que espera que a chegada (ou a partida) da frente passe. |
+| [`tower/ground_states.h`](tower/ground_states.h) | As calhas e os estados do Ground Radar: LINE UP, TAXI e TAKE OFF, que ele usa nos avisos de pista. |
+| [`tower/stand_for_all.h`](tower/stand_for_all.h) | A stand de um voo que outro controlador tem assumido tambem se pode mudar. |
 | [`tower/dep_sequence.h`](tower/dep_sequence.h) | As regras da DEP Sequence. |
 | [`tower/dep_sequence_window.h`](tower/dep_sequence_window.h) | A janela DEP Sequence. |
 | [`tower/sid_menu.h`](tower/sid_menu.h) | A lista que abre ao clicar na SID de uma calha: as SID da pista, RWY HDG e a rota. |

@@ -51,12 +51,13 @@
     void DrawAtisBar(HDC dc) {
         RECT ra = GetRadarArea(); if (ra.right < 900) return; RECT tb = GetToolbarArea(); const int y = tb.bottom > ra.top ? tb.bottom : ra.top;
         HFONT f1 = Font(10, 400), f2 = FontN(14, 400, "Tahoma"); HGDIOBJ o = SelectObject(dc, f1); SetBkMode(dc, TRANSPARENT);
-        const char *v = g_atisFr[0] ? g_atisFr : "-"; int x = 383; Text(dc, x, y + 4, "ATIS:", RGB(255, 255, 255)); x += TextW(dc, "ATIS:") + 4;
+        GrRead(); const char *v = g_atisFr[0] ? g_atisFr : "-"; int x = 383 + 25 * g_grN; const int xa = x - 3;   // v227: a seguir aos botoes dos avisos do Ground Radar, quando os ha
+         Text(dc, x, y + 4, "ATIS:", RGB(255, 255, 255)); x += TextW(dc, "ATIS:") + 4;
         SelectObject(dc, f2); const int w = TextW(dc, v), W = 22; const COLORREF bg = g_atisFrNew ? RGB(221, 225, 0) : RGB(198, 200, 199);
         Fill(dc, mkrect(x + 1, y + 3, x + W - 1, y + 18), bg); Fill(dc, mkrect(x, y + 4, x + W, y + 17), bg);
         Text(dc, x + (W - w) / 2, y + 1, v, g_atisFrNew ? RGB(0, 0, 0) : RGB(255, 255, 255));
         Line(dc, x + W + 12, y + 2, x + W + 12, y + 18, RGB(106, 106, 106)); Line(dc, x + W + 13, y + 2, x + W + 13, y + 18, RGB(236, 236, 236));
-        AddScreenObject(54, "LFR_ATISG", mkrect(380, y + 1, x + W + 4, y + 19), false, "ATIS information in use");
+        AddScreenObject(54, "LFR_ATISG", mkrect(xa, y + 1, x + W + 4, y + 19), false, "ATIS information in use");
         // v161: o METAR completo de Faro a seguir, ate a data e hora. METAR novo = amarelo durante 1 minuto ou ate se clicar; clicar = METAR e TAF por baixo
         const char *m = MetGet(g_apt); static char last[400] = ""; static DWORD nw = 0; const DWORD now = GetTickCount(); const int x0 = x + W + 24, lim = ra.right - 214;
         if (*m && scmp(last, m) != 0) { if (last[0]) nw = Nz(now); scpy(last, m, 400); } if (g_gmAck) { nw = 0; g_gmAck = false; } if (nw && now - nw > 60000) nw = 0; g_gmNew = nw != 0;

@@ -1,17 +1,17 @@
     // Departure List, Uncontrolled List, Traffic Management List, Lost List, Clock Window e Extended Label.
     // So aparecem no ecra TopSky (nunca no radar de solo). Cada janela arrasta-se pela barra de titulo.
-    enum { LW_DEP = 0, LW_UNC, LW_TML, LW_LOST, LW_CLK, LW_EXT, LW_SEN, LW_SEC, LW_ETW, LW_N };
+    enum { LW_DEP = 0, LW_UNC, LW_TML, LW_LOST, LW_CLK, LW_EXT, LW_SEN, LW_SEC, LW_ETW, LW_GDL, LW_N };
     struct LWin { bool on; int x, y, font; bool hdr; int sort, flt, mask; bool red; };   // sort, flt, mask, red: escolhas dos menus (lists/list_style.h)
-    LWin lw[LW_N];
+    LWin lw[LW_N]; static bool WOn(int i) { return i < LW_GDL ? M(1 << i) : X(MX_GDL); }   // a parte desta janela esta ligada? (bits 0 a 8; a Global Departure List e do segundo grupo)
     struct LCol { const char *h; const char *ip; int it; const char *lp; int lf; const char *rp; int rf; };
     enum { LMAXC = 15, CF_BOX = 1, CF_FRAME = 2, CF_GREENBOX = 4, CF_CHECK = 8, CF_DASH = 16, CF_UP = 32, CF_DN = 64, CF_RED = 128 };
     struct LRow { char cs[12]; char t[LMAXC][24]; COLORREF c[LMAXC]; unsigned char f[LMAXC]; int key; };
 
     void InitWins() {
         // Sensor Status: x negativo = encostada a direita do ecra
-        static const int dx[LW_N] = { 0, 0, 1440, 700, 1300, 520, -250, 400, 400 }, dy[LW_N] = { 46, 330, 206, 60, 25, 620, 330, 48, 300 };
+        static const int dx[LW_N] = { 0, 0, 1440, 700, 1300, 520, -250, 400, 400, 0 }, dy[LW_N] = { 46, 330, 206, 60, 25, 620, 330, 48, 300, 300 };
         for (int i = 0; i < 10; i++) { lsc[i] = 0; lnr[i] = 0; lvs[i] = 10; } LstInit();
-        for (int i = 0; i < LW_N; i++) { lw[i].on = !ground && (MA() ? i != LW_LOST && i < LW_SEC : M(1 << i)); lw[i].x = dx[i]; lw[i].y = dy[i]; lw[i].font = 0; lw[i].hdr = true; }
+        for (int i = 0; i < LW_N; i++) { lw[i].on = !ground && (MA() ? i != LW_LOST && (i < LW_SEC || i == LW_GDL) : WOn(i) && (i != LW_GDL || !M(MD_DEP))); lw[i].x = dx[i]; lw[i].y = dy[i]; lw[i].font = 0; lw[i].hdr = true; }
     }
     static void WKey(char *b, int i, const char *suf) { scpy(b, "LFR_W", 16); b[5] = (char)('0' + i); b[6] = '_'; scpy(b + 7, suf, 8); }
     void LoadWins() {
@@ -20,7 +20,7 @@
             int on = lw[i].on ? 1 : 0, h = lw[i].hdr ? 1 : 0;
             WKey(k, i, "on"); LoadInt(k, on); WKey(k, i, "x"); LoadInt(k, lw[i].x); WKey(k, i, "y"); LoadInt(k, lw[i].y);
             WKey(k, i, "z"); LoadInt(k, lw[i].font); WKey(k, i, "h"); LoadInt(k, h);
-            lw[i].on = on != 0 && !ground && M(1 << i); lw[i].hdr = h != 0; if (lw[i].font < 0 || lw[i].font > 2) lw[i].font = 0;
+            lw[i].on = on != 0 && !ground && WOn(i); lw[i].hdr = h != 0; if (lw[i].font < 0 || lw[i].font > 2) lw[i].font = 0;
             int r = lw[i].red ? 1 : 0; WKey(k, i, "s"); LoadInt(k, lw[i].sort); WKey(k, i, "a"); LoadInt(k, lw[i].flt); WKey(k, i, "m"); LoadInt(k, lw[i].mask); WKey(k, i, "r"); LoadInt(k, r); lw[i].red = r != 0;
             if (lw[i].sort < 0 || lw[i].sort > 3) lw[i].sort = 0; if (lw[i].flt < 0 || lw[i].flt > 3) lw[i].flt = 0;
         }
@@ -65,6 +65,8 @@
         static const LCol etw[] = {
             { "C/S", TS, 10021, TS, 6, 0, 0 }, { "ETN", 0, 0, 0, 0, 0, 0 }, { "PEL", TS, 10001, TS, 68, TS, 110 }, { "SID", TS, 10011, 0, 17, TS, 123 }, { "DRWY", TS, 10009, 0, 19, 0, 0 },
             { "ATYP", TS, 10028, 0, 0, 0, 0 }, { "RFL", TS, 10006, TS, 59, TS, 84 }, { "ASSR", TS, 10041, TS, 62, TS, 81 }, { "ADEP", TS, 10007, 0, 0, 0, 0 }, { "ADES", TS, 10008, TS, 1001, TS, 7 } };
+        static const LCol gdl[] = {   // v226: Global Departure List (segundo ecra do APP de Faro, em baixo a esquerda)
+            { "C/S", TS, 10021, TS, 6, 0, 0 }, { "ADEP", TS, 10007, 0, 0, 0, 0 }, { "ADES", TS, 10008, TS, 1001, TS, 7 }, { "ASSR", TS, 10041, TS, 62, TS, 81 }, { "DEP", TS, 10066, TS, 101, TS, 93 } };
 #undef TS
 #undef GR
 #undef RM
@@ -75,6 +77,7 @@
         case LW_TML: nc = sizeof(tml) / sizeof(tml[0]); return tml;
         case LW_SEC: nc = sizeof(sec) / sizeof(sec[0]); return sec;
         case LW_ETW: nc = sizeof(etw) / sizeof(etw[0]); return etw;
+        case LW_GDL: nc = sizeof(gdl) / sizeof(gdl[0]); return gdl;
         default: nc = sizeof(lost) / sizeof(lost[0]); return lost;
         }
     }
@@ -125,7 +128,7 @@
                 if (ds && ds->st[0]) st = ds->st;
                 else if (SeqFind(w.cs, sd, ix)) { Strip &s = sd ? g_below[ix] : g_above[ix]; if (s.stand[0]) st = s.stand; }
             }
-            Cell(w, 3, st, G); Cell(w, 4, fd.GetDestination(), G); Cell(w, 5, ProcName(fd.GetSidName()), G);
+            Cell(w, 3, st, G); Cell(w, 4, fd.GetDestination(), G); { char q[12]; SdTxt(pl, fp, false, q); Cell(w, 5, q, G); }
             Cell(w, 6, ad.GetSquawk(), G); Lvl(ad.GetClearedAltitude(), b); Cell(w, 7, b, G);
             Cell(w, 8, fp.GetClearenceFlag() ? "1" : "0", G, CF_BOX);
             Cell(w, 9, GsText(fp), G); Text2(ad.GetScratchPadString(), b); Cell(w, 10, b, G);
@@ -275,6 +278,7 @@
         CFlightPlan fp = pl->FlightPlanSelect(cs);
         if (!pl->RadarTargetSelect(cs).IsValid() && FarClick(cs, Button)) return;   // v137: ainda fora do alcance
         if (fp.IsValid()) { pl->SetASELAircraft(fp); RcPick(cs); if (li != LW_EXT) { scpy(g_extCs, cs, 12); g_extFar = false; if (c == 0 && g_extAuto) lw[LW_EXT].on = true; } }   // v182: a Extended Label passa para este voo mesmo que ele ja estivesse selecionado
+        if (Button != BUTTON_RIGHT && k.lf == TAG_ITEM_FUNCTION_ASSIGNED_SID && fp.IsValid() && SdHas(pl, fp)) { SdOpen(cs, Pt, Area, true); RequestRefresh(); return; }   // SID: a mesma lista das calhas, com RWY HDG
         const char *fpl = Button == BUTTON_RIGHT ? k.rp : k.lp; int fn = Button == BUTTON_RIGHT ? k.rf : k.lf;
         if (fn > 0) StartTagFunction(cs, k.ip, k.it, "", fpl, fn, Pt, Area);
         RequestRefresh();
@@ -288,6 +292,7 @@
         if (M(MD_LOST) && (lw[LW_LOST].on || LostCount() > 0)) { n = BuildLost(rows, 40); if (n || lw[LW_LOST].on) DrawList(dc, LW_LOST, "LOST LIST ", rows, n); }   // abre sozinha quando ha voos perdidos (como no TopSky)
         if (lw[LW_SEC].on) { n = BuildSec(rows, 60); DrawList(dc, LW_SEC, "Sector List ", rows, n); }
         if (lw[LW_ETW].on) { n = BuildEtw(rows, 60); DrawList(dc, LW_ETW, "ETWR List ", rows, n); }
+        if (lw[LW_GDL].on) { n = BuildGdl(rows, 60); DrawList(dc, LW_GDL, "Global Departure List", rows, n); }
         if (lw[LW_CLK].on) DrawClock(dc);
         if (lw[LW_SEN].on) DrawSensor(dc);
         DrawExtLabel(dc);

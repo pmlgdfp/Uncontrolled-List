@@ -4,13 +4,14 @@
 // ======================================================================
 static char g_apCs[12] = ""; static CLfrScreen *g_apScr = 0; static POINT g_apPt; static void ApFpl();   // o voo do menu e onde se clicou; abrir o plano de voo (lpfr.cpp, precisa do ecra)
 static bool StandTell(CPlugIn *pl, const char *cs, const char *v) {      // para o Ground Radar; o EuroScope so deixa num voo que ninguem tem ou que e meu
-    CFlightPlan f = pl->FlightPlanSelect(cs); if (!f.IsValid() || !*v) return false; const char *t = f.GetTrackingControllerCallsign(); if (!f.GetTrackingControllerIsMe() && t && *t) return false;
+    CFlightPlan f = pl->FlightPlanSelect(cs); if (!f.IsValid()) return false; const char *t = f.GetTrackingControllerCallsign(); if (!f.GetTrackingControllerIsMe() && t && *t) return false;
     CFlightPlanControllerAssignedData ad = f.GetControllerAssignedData(); const char *p = ad.GetScratchPadString(); char o[128], m[20]; scpy(o, p ? p : "", 128); if (istarts(o, "GRP/") || istarts(o, "LFR/")) o[0] = 0;
     scpy(m, "GRP/S/", 8); scpy(m + 6, v, 8); if (!ad.SetScratchPadString(m)) return false; ad.SetScratchPadString(o); return true;
 }
+static void SgNew(CPlugIn *pl, const char *cs, const char *v);           // tower/stand_for_all.h: para os outros controladores e para o Ground Radar
 static void StandPut(CPlugIn *pl, const char *cs, const char *v, bool man) {   // stand escolhida para uma chegada, com ou sem fita
     char s[8]; scpy(s, v, 8); if (!s[0]) return; SetStandOf(cs, s); int sd, ix; if (SeqFind(cs, sd, ix)) { Strip &st = sd ? g_below[ix] : g_above[ix]; scpy(st.stand, s, 8); st.standManual = man; SyMark(); }
-    KvSet(KvCs('P', cs), s); StandTell(pl, cs, s); RefreshAllLfr();
+    SgNew(pl, cs, s); RefreshAllLfr();
 }
 static void StandMenu(CPlugIn *pl, RECT a, const char *cs, const char *cur, bool aut, int fn) {   // fn = escolhida, fn + 1 = AUTO, fn + 2 = escrever. As ocupadas dizem por quem
     pl->OpenPopupList(a, "Stand", 2); int idx[200], n = 0; for (int i = 0; i < g_nStands && n < 200; i++) idx[n++] = i;
@@ -33,11 +34,12 @@ static void ApTfr(CPlugIn *pl, RECT a) {                                 // a qu
     }
     if (!n) pl->AddPopupListElement("No controllers online", "", 7211, false, POPUP_ELEMENT_NO_CHECKBOX, true, false);
 }
+static void PnAsk(int k, RECT a);                                       // tower/sid_menu.h: abrir outra lista a seguir a esta
 static void ApFn(CPlugIn *pl, int id, const char *s, RECT a) {
     if (!g_apCs[0]) return; const char *r = 0; char v[24]; int k = 0; for (const char *p = s ? s : ""; *p && k < 22; p++) v[k++] = *p; v[k] = 0;
     if (id == 7210) {
-        if (v[0] == 'A') r = CmDo(pl, "ASSUME", g_apCs, ""); else if (v[0] == 'R') r = CmDo(pl, "REFUSE", g_apCs, ""); else if (v[0] == 'T') { if (v[6]) r = CmDo(pl, "TRANSFER", g_apCs, v + 6); } else if (v[0] == 'M') { ApTfr(pl, a); return; }
-        else if (istarts(v, "Free")) r = CmDo(pl, "RELEASE", g_apCs, ""); else if (v[0] == 'F') { ApFpl(); return; } else if (v[0] == 'S') { StandMenu(pl, a, g_apCs, ApStand(g_apCs), false, 7212); return; }
+        if (v[0] == 'A') r = CmDo(pl, "ASSUME", g_apCs, ""); else if (v[0] == 'R') r = CmDo(pl, "REFUSE", g_apCs, ""); else if (v[0] == 'T') { if (v[6]) r = CmDo(pl, "TRANSFER", g_apCs, v + 6); } else if (v[0] == 'M') { PnAsk(3, a); return; }
+        else if (istarts(v, "Free")) r = CmDo(pl, "RELEASE", g_apCs, ""); else if (v[0] == 'F') { ApFpl(); return; } else if (v[0] == 'S') { PnAsk(4, a); return; }
     }
     else if (id == 7211) r = CmDo(pl, "TRANSFER", g_apCs, v);
     else if (id == 7212) { char q[8]; int j = 0; for (int i = 0; v[i] && j < 7; i++) if (v[i] != ' ') q[j++] = upc(v[i]); q[j] = 0; StandPut(pl, g_apCs, q, true); }

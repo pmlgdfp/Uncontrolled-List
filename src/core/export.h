@@ -115,7 +115,7 @@ static void ExFlight(CPlugIn *pl, CFlightPlan &fp) {                // um voo: {
     CFlightPlanData fd = fp.GetFlightPlanData(); const char *cs = fp.GetCallsign(); const bool d = ieq(fd.GetOrigin(), g_apt), a = ieq(fd.GetDestination(), g_apt); const int fs = fp.GetState(); const bool co = ExCo(fs);
     CFlightPlanControllerAssignedData ad = fp.GetControllerAssignedData(); ExS("{"); const char *st = "", *s; int c;
     if (d) { DepStand *q = DepStandGet(cs, false); if (q && q->st[0]) st = q->st; } if (!*st && a) st = StandOf(cs); ExT("std", st);
-    if (d) ExT("sid", ProcBase(fd.GetSidName())); if (a) ExT("star", ProcBase(fd.GetStarName()));
+    if (d) { char q[12]; SdTxt(pl, fp, false, q); const bool sp = !ieq(q, ProcName(fd.GetSidName())); ExT("sid", sp ? q : ProcBase(fd.GetSidName())); } if (a) ExT("star", ProcBase(fd.GetStarName()));
     char ct[8]; if (d && CtotText(cs, ct)) ExT("ctot", ct); ExT("ssr", ad.GetSquawk());
     if ((c = ad.GetClearedAltitude()) > 0) ExN("cfl", c); if ((c = ad.GetFinalAltitude()) > 0) ExN("rfl", c); if ((c = ad.GetAssignedHeading()) > 0) ExN("hdg", c); if ((c = ad.GetAssignedSpeed()) > 0) ExN("spd", c); { const char *dc = ad.GetDirectToPointName(); char np[12]; if (dc && !DtGone(cs, dc)) ExT("dct", dc); const int nk = NptOf(fp, np); ExT("np", np); if (nk == 2) ExN("di", 1); }
     { const int pe = EvPel(fp), l = pe ? pe : ad.GetClearedAltitude() > 2 ? ad.GetClearedAltitude() : fp.GetFinalAltitude(); const char t = EvTri(fp, l, false); if (t) { ExN("pe", l); ExN("pt", t == '}' ? 1 : 2); } }   // v196: nivel de entrada, pelo chao (1) ou pelo teto (2)

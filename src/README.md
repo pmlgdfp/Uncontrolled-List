@@ -99,6 +99,9 @@ The main file is [`lpfr.cpp`](lpfr.cpp): it joins all the parts and receives the
 |---|---|
 | [`tower/sequence.h`](tower/sequence.h) | The rules of the strips: who enters, when it leaves and in what order. |
 | [`tower/rwy_sequence.h`](tower/rwy_sequence.h) | The RWY Sequence window. |
+| [`tower/line_up_behind.h`](tower/line_up_behind.h) | Line up behind: the departure that waits for the arrival (or the departure) ahead of it to pass. |
+| [`tower/ground_states.h`](tower/ground_states.h) | The strips and the states of Ground Radar: LINE UP, TAXI and TAKE OFF, which it uses in the runway alerts. |
+| [`tower/stand_for_all.h`](tower/stand_for_all.h) | The stand of a flight that another controller has assumed can be changed too. |
 | [`tower/dep_sequence.h`](tower/dep_sequence.h) | The rules of the DEP Sequence. |
 | [`tower/dep_sequence_window.h`](tower/dep_sequence_window.h) | The DEP Sequence window. |
 | [`tower/sid_menu.h`](tower/sid_menu.h) | The list that opens when the SID of a strip is clicked: the SIDs of the runway, RWY HDG and the route. |

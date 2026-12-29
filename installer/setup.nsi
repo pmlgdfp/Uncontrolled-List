@@ -83,21 +83,23 @@ LangString WRONG ${LANG_PORTUGUESE} "Esta não é a pasta certa. Falta aqui:"
     CopyFiles /SILENT "${F}" "${F}.before"
   ${EndIf}
 !macroend
-!macro FONTFILE SRC FILE FACE
-  SetOutPath "$FONTS"
-  ClearErrors
-  SetOverwrite try
+!macro FONTFILE SRC FILE FACE                         ; kit\fontset.exe puts the font in Windows and says if it is the one in use
+  Push $0
+  InitPluginsDir
+  SetOutPath "$PLUGINSDIR"
+  File "/oname=fontset.exe" "${FNTSET}"
   File "/oname=${FILE}" "${SRC}"
-  ${If} ${Errors}
-    File "/oname=${FILE}.new" "${SRC}"
-    Delete /REBOOTOK "$FONTS\${FILE}"
-    Rename /REBOOTOK "$FONTS\${FILE}.new" "$FONTS\${FILE}"
+  ExecWait '"$PLUGINSDIR\fontset.exe" "$PLUGINSDIR\${FILE}" "${FILE}" "${FACE}"' $0
+  ${If} $0 = 1
+    SetRebootFlag true
+  ${ElseIf} $0 != 0
+    MessageBox MB_OK|MB_ICONSTOP "$(FNTBAD)" ${SDOK}
+    Abort
   ${EndIf}
-  SetOverwrite on
-  WriteRegStr HKLM "Software\Microsoft\Windows NT\CurrentVersion\Fonts" "${FACE} (TrueType)" "${FILE}"
-  System::Call "gdi32::AddFontResourceW(w '$FONTS\${FILE}')i.r0"
-  SendMessage ${HWND_BROADCAST} ${WM_FONTCHANGE} 0 0 /TIMEOUT=2000
+  Pop $0
 !macroend
+LangString FNTBAD ${LANG_ENGLISH} "Windows did not let it install the font. Restart the computer and try again."
+LangString FNTBAD ${LANG_PORTUGUESE} "O Windows não deixou instalar a letra. Reinicia o computador e tenta outra vez."
 !macro NEED P
   ${IfNot} ${FileExists} "$INSTDIR\${P}"
     MessageBox MB_ICONSTOP "$(WRONG) ${P}" ${SDOK}

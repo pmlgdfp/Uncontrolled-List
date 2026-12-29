@@ -2,7 +2,7 @@
     // Medidas em pontos (janela de 264, de fita a fita 26); Qk() poe no tamanho escolhido.
     enum { SB_W = 264, SB_T = 13, SB_P = 26, SB_R = 14 };                 // janela, barra de titulo, de fita a fita, a vermelha (metade da altura das outras)
     int sqOff = 0, sqHid = 0;                                             // em baixo: quantas ja passaram para cima (roda do rato) e quantas nao se veem
-    int SqA() { const int d = g_nb - g_sqB; if (d <= 0) return g_sqA; const int m = g_na < 1 ? 1 : g_na > g_sqA ? g_sqA : g_na; return g_sqA - d > m ? g_sqA - d : m; }   // fitas acima da linha; quando as de baixo nao cabem, a linha sobe
+    int SqA() { const int d = g_nb - g_sqB; if (d <= 0) return g_na <= g_sqA ? g_sqA : g_na < g_sqA - d ? g_na : g_sqA - d; const int m = g_na < 1 ? 1 : g_na > g_sqA ? g_sqA : g_na; return g_sqA - d > m ? g_sqA - d : m; }   // fitas acima da linha; quando as de baixo nao cabem, a linha sobe; quando as de cima nao cabem e em baixo ha lugar, desce
     int SqTop(int) { return SB_T + 2 + SqA() * SB_P + SB_R; }              // onde comecam as de baixo, em pontos
     int SqRed() { return sy + Qk(SB_T) + 2 + SqA() * Qk(SB_P); }          // a calha vermelha: metade da altura das outras
     int SqBelowTop() { return SqRed() + Qk(SB_R); }
@@ -16,9 +16,9 @@
     void SeqDrop(const char *cs, int py_) {                               // largar: pela linha onde esta o rato
         int sd, ix; if (!SeqFind(cs, sd, ix)) return; SqScale(); const int red = SqRed(), low = SqBelowTop(), p = Qk(SB_P); const int go = SqGoes(sd, py_); if (go < 0) return; Strip s = SeqTake(sd, ix);
         if (!go) {
-            int k = (red - py_) / p; if (k < 0) k = 0; CRadarTarget r = GetPlugIn()->RadarTargetSelect(cs); if (sd) s.rwy = SqStill(r); SeqPut(0, g_na - k, s);   // rwy so serve para quem tiver a lista com a pista: no chao = esta na pista
+            int k = (red - py_) / p; if (k < 0) k = 0; CRadarTarget r = GetPlugIn()->RadarTargetSelect(cs); if (sd || !s.arr) s.rwy = SqStill(r); SqPutAt(g_na - k, s);   // v228: fica mesmo onde se largou (para tras de uma chegada tambem)
         } else { int k = (py_ - low) / p; if (k < 0) k = 0; s.rwy = s.seen = false; SeqPut(1, k + sqOff, s); }
-        int s2, i2; if (SeqFind(cs, s2, i2) && (s2 != sd || i2 != ix)) SyMark();
+        int s2, i2; if (SeqFind(cs, s2, i2) && (s2 != sd || i2 != ix)) SyMark(); if (!go) SqUpAll(GetPlugIn(), cs, sd != 0); else if (!s.arr && go != sd) SqSay(GetPlugIn(), cs, false);   // v227: LINE UP ou TAXI; v228: ou a espera da chegada
     }
     void RefreshSeqScreens();
     void SqGrip(HDC dc, int r, int b, const char *id) {                   // canto para puxar: muda o tamanho
@@ -46,7 +46,7 @@
         const int c2 = px + Qk(70); SqDash(dc, c2 - 2, b1, b2); Text(dc, c2 + 1, l1, ok ? (s.arr ? fd.GetOrigin() : fd.GetDestination()) : "", INK); Text(dc, c2 + 1, l2, s.stand, INK);
         char id[20] = "T:"; scpy(id + 2, s.cs, 12); const bool es = !pk && (s.arr || SqEdit(side)), ds = !pk && !s.arr && SqEdit(side); if (es) AddScreenObject(12, id, mkrect(c2 - 2, l2, c2 + Qk(36) - 2, y + h), SqGrab(side), "Click: stand (AUTO / choose)");
         // 3: SID ou STAR, pista
-        const int c3 = c2 + Qk(36); SqDash(dc, c3 - 2, b1, b2); scpy(t, !ok ? "" : !s.arr && SdOn(s.cs) ? "RWY HDG" : ProcName(s.arr ? fd.GetStarName() : fd.GetSidName()), 8); Text(dc, c3 + 1, l1, t, INK);
+        const int c3 = c2 + Qk(36); SqDash(dc, c3 - 2, b1, b2); t[0] = 0; if (ok) SdTxt(GetPlugIn(), fp, s.arr, t, true); TextFit(dc, c3 + 1, l1, t, INK, Qk(54) - 3); const bool vf = ok && VfIs(fp), dv = ds || (!pk && s.arr && vf && SqEdit(side)); const char *ts = vf ? "Click: circuit, point or text" : "Click: SID, RWY HDG, heading, direct or edit route";
         scpy(t, "RWY ", 6); scpy(t + 4, ok ? (s.arr ? fd.GetArrivalRwy() : fd.GetDepartureRwy()) : "", 4); if (t[4]) Text(dc, c3 + 1, l2, t, INK);
         // 4: nivel (RFL na partida, CFL na chegada; 1 e 2 querem dizer autorizado a aproximacao), squawk
         const int c4 = c3 + Qk(54); SqDash(dc, c4 - 2, b1, b2); t[0] = 0; const int alt = ok ? (s.arr ? ad.GetClearedAltitude() : fd.GetFinalAltitude()) : 0;
@@ -63,12 +63,21 @@
         if (pk) {                                                         // SID, pista, squawk e CLR: clicar abre o mesmo menu da Departure List
             const RECT k = mkrect(c5 + 1, l2 + 1, rr - 1, y + h - 1); const bool on = ok && fp.GetClearenceFlag(); Fill(dc, k, on ? RGB(60, 214, 74) : RGB(220, 220, 212)); Frame(dc, k, on ? RGB(20, 120, 40) : RGB(110, 110, 110)); HFONT fK = Font(Qk(10), 700); SelectObject(dc, fK); Text(dc, (k.left + k.right - TextW(dc, "CLR") + 1) / 2, k.top + (k.bottom - k.top - Qk(10)) / 2, "CLR", on ? RGB(0, 0, 0) : RGB(70, 70, 70)); SelectObject(dc, fTx); DeleteObject(fK);
             scpy(id, "PKS:", 6); scpy(id + 4, s.cs, 12); tip = mine ? "Drag: move, or drop on RWY Sequence = push  |  Right-click: remove" : SqTip(1); AddScreenObject(10, id, mkrect(x + 2, y, c2 - 2, l2), mine, tip); AddScreenObject(10, id, mkrect(c2 - 2, l2, c3 - 2, y + h), mine, tip); AddScreenObject(10, id, mkrect(c4 - 2, y, hc ? c5 - 2 : rr, l2), mine, tip); if (hc) AddScreenObject(10, id, mkrect(c5 - 2, y, rr, l2), mine, tc);
-            const auto cell = [&](char k, int a, int t, int b, int e, const char *n) { id[2] = k; AddScreenObject(14, id, mkrect(a, t, b, e), mine, mine ? n : tip); }; cell('D', c3 - 2, y, c4 - 2, l2, "Click: SID, RWY HDG or edit route"); id[2] = 'F'; AddScreenObject(14, id, mkrect(x + 2, l2, c2 - 2, y + h), mine, tr); AddScreenObject(14, id, mkrect(c2 - 2, y, c3 - 2, l2), mine, tr); cell('R', c3 - 2, l2, c4 - 2, y + h, "Click: runway"); cell('A', c4 - 2, l2, c5 - 2, y + h, "Click: squawk"); cell('K', c5 - 2, l2, rr, y + h, "Click: clearance given");
-        } else { AddScreenObject(10, id, mkrect(x + 2, y, c2 - 2, l2), mine, tip); AddScreenObject(10, id, mkrect(c3 - 2, ds ? l2 : y, ds ? c4 - 2 : hc ? c5 - 2 : rr, y + h), mine, tip); if (ds) AddScreenObject(10, id, mkrect(c4 - 2, y, hc ? c5 - 2 : rr, y + h), mine, tip); if (hc) AddScreenObject(10, id, mkrect(c5 - 2, y, rr, y + h), mine, tc); if (!es) AddScreenObject(10, id, mkrect(c2 - 2, l2, c3 - 2, y + h), mine, tip);
-            scpy(id, "SQF:", 6); scpy(id + 4, s.cs, 12); AddScreenObject(14, id, mkrect(x + 2, l2, c2 - 2, y + h), mine, tr); AddScreenObject(14, id, mkrect(c2 - 2, y, c3 - 2, l2), mine, tr); if (ds) { id[2] = 'D'; AddScreenObject(14, id, mkrect(c3 - 2, y, c4 - 2, l2), mine, "Click: SID, RWY HDG or edit route"); } }
+            const auto cell = [&](char k, int a, int t, int b, int e, const char *n) { id[2] = k; AddScreenObject(14, id, mkrect(a, t, b, e), mine, mine ? n : tip); }; cell('D', c3 - 2, y, c4 - 2, l2, ts); id[2] = 'F'; AddScreenObject(14, id, mkrect(x + 2, l2, c2 - 2, y + h), mine, tr); AddScreenObject(14, id, mkrect(c2 - 2, y, c3 - 2, l2), mine, tr); cell('R', c3 - 2, l2, c4 - 2, y + h, "Click: runway"); cell('A', c4 - 2, l2, c5 - 2, y + h, "Click: squawk"); cell('K', c5 - 2, l2, rr, y + h, "Click: clearance given");
+        } else { AddScreenObject(10, id, mkrect(x + 2, y, c2 - 2, l2), mine, tip); AddScreenObject(10, id, mkrect(c3 - 2, dv ? l2 : y, dv ? c4 - 2 : hc ? c5 - 2 : rr, y + h), mine, tip); if (dv) AddScreenObject(10, id, mkrect(c4 - 2, y, hc ? c5 - 2 : rr, y + h), mine, tip); if (hc) AddScreenObject(10, id, mkrect(c5 - 2, y, rr, y + h), mine, tc); if (!es) AddScreenObject(10, id, mkrect(c2 - 2, l2, c3 - 2, y + h), mine, tip);
+            scpy(id, "SQF:", 6); scpy(id + 4, s.cs, 12); AddScreenObject(14, id, mkrect(x + 2, l2, c2 - 2, y + h), mine, tr); AddScreenObject(14, id, mkrect(c2 - 2, y, c3 - 2, l2), mine, tr); if (dv) { id[2] = 'D'; AddScreenObject(14, id, mkrect(c3 - 2, y, c4 - 2, l2), mine, ts); } }
         if (s.arr && !pk && g_sqVL) {                                     // chegada: V (visual) e L (autorizada a aterrar), com .LFRVL
             HFONT fK = Font(Qk(10), 700); SelectObject(dc, fK); for (int i = 0; i < 2; i++) { const RECT k = mkrect(c5 + Qk(i ? 20 : 1), l2 + 1, c5 + Qk(i ? 37 : 18), y + h - 1); const bool on = i ? SqLnd(s) : (s.fl & 1) || (ok && ad.GetClearedAltitude() == 2); const char *n = i ? "L" : "V"; Fill(dc, k, on ? RGB(60, 214, 74) : RGB(220, 220, 212)); Frame(dc, k, on ? RGB(20, 120, 40) : RGB(110, 110, 110)); Text(dc, (k.left + k.right - TextW(dc, n) + 1) / 2, k.top + (k.bottom - k.top - Qk(10)) / 2, n, on ? RGB(0, 0, 0) : RGB(70, 70, 70));
                 scpy(id, i ? "SQL:" : "SQV:", 6); scpy(id + 4, s.cs, 12); AddScreenObject(14, id, mkrect(c5 + (i ? Qk(19) : -2), l2, i ? rr : c5 + Qk(19), y + h), false, i ? "Cleared to land" : "Visual approach"); } SelectObject(dc, fTx); DeleteObject(fK);
+        }
+        int bh = -1; if (!s.arr && !pk && !side && ok) for (int i = 0; i < g_na; i++) if (&s == &g_above[i]) bh = SqBhOf(GetPlugIn(), i, false);
+        if (bh >= 0) {                                                    // v228: line up behind: a espera de que a chegada passe
+            const RECT k = mkrect(c5 + 1, l2 + 1, rr - 1, y + h - 1); Fill(dc, k, RGB(255, 206, 40)); Frame(dc, k, RGB(150, 104, 0)); HFONT fK = Font(Qk(10), 700); SelectObject(dc, fK); const int w = TextW(dc, "BEHIND"), mw = k.right - k.left - 2; TextFit(dc, w < mw ? (k.left + k.right - w + 1) / 2 : k.left + 1, k.top + (k.bottom - k.top - Qk(10)) / 2, "BEHIND", RGB(0, 0, 0), mw); SelectObject(dc, fTx); DeleteObject(fK);
+            static char tb[90]; scpy(tb, "Line up behind ", 20); scpy(tb + slen(tb), g_above[bh].cs, 12); scpy(tb + slen(tb), g_above[bh].arr ? ": LINE UP by itself once it has landed and passed" : ": LINE UP by itself once it is taking off", 60); id[0] = 'S'; id[1] = ':'; scpy(id + 2, s.cs, 12); AddScreenObject(10, id, mkrect(c5 - 2, l2, rr, y + h), mine, tb);
+        }
+        if (!s.arr && !pk && !side && bh < 0 && SqTof()) {                          // v227: partida por cima da vermelha: T/O = autorizada a descolar (estado TAKE OFF)
+            const RECT k = mkrect(c5 + 1, l2 + 1, rr - 1, y + h - 1); const bool on = ok && SqTk(fp); Fill(dc, k, on ? RGB(60, 214, 74) : RGB(220, 220, 212)); Frame(dc, k, on ? RGB(20, 120, 40) : RGB(110, 110, 110)); HFONT fK = Font(Qk(10), 700); SelectObject(dc, fK); Text(dc, (k.left + k.right - TextW(dc, "T/O") + 1) / 2, k.top + (k.bottom - k.top - Qk(10)) / 2, "T/O", on ? RGB(0, 0, 0) : RGB(70, 70, 70)); SelectObject(dc, fTx); DeleteObject(fK);
+            scpy(id, "SQT:", 6); scpy(id + 4, s.cs, 12); AddScreenObject(14, id, mkrect(c5 - 2, l2, rr, y + h), mine, SqEdit(side) ? "Click: cleared for take-off" : tip);
         }
         // caixa para escrever uma letra (E, W, L...)
         const int bx = x + W - Qk(20); SqDash(dc, bx - 2, b1, b2); const RECT b = mkrect(bx, y + 3, bx + Qk(15), y + h - 3); const bool ed = g_bxCs[0] && ieq(g_bxCs, s.cs);
@@ -89,7 +98,7 @@
         for (int j = sqOff, r = 0; j < g_nb && r < fit; j++, r++) SeqRow(dc, g_below[j], x, belowTop + r * p, dr && ieq(g_below[j].cs, g_dragCs), fCs, fTx, fEw, false, 1);
         { const int n = sqHid + sqOff + (g_na > A ? g_na - A : 0); if (n) { char t[8] = "+"; itos(n, t + 1); SelectObject(dc, fT); const int w = TextW(dc, t), tx1 = x + W - Qk(16) - w; Text(dc, tx1, y + (Qk(SB_T) - Qk(10)) / 2, t, RGB(200, 30, 30)); if (sqHid || sqOff) AddScreenObject(14, "SQP:", mkrect(tx1 - 4, y, x + W - Qk(14), y + Qk(SB_T)), false, "Click: next strips"); } }   // quantas nao se veem
         if (dr && (PkFind(g_dragCs) < 0 || SqIn(POINT{ g_dragX, g_dragY }))) {   // onde a fita vai ficar
-            int yy = g_dragY, s1, i1; const bool pk = PkFind(g_dragCs) >= 0; const int go = pk ? (g_may & AR_LO ? 1 : -1) : SeqFind(g_dragCs, s1, i1) ? SqGoes(s1, yy) : -1; if (go == 1 && yy < belowTop) yy = belowTop; if (go < 0) yy = -9000; else if (!go) { int k = (red - yy) / p; if (k < 0) k = 0; yy = red - (k ? k * p : 0) - 1; } else { int k = (yy - belowTop) / p; if (k < 0) k = 0; yy = belowTop + k * p - 1; }
+            int yy = g_dragY, s1, i1; const bool pk = PkFind(g_dragCs) >= 0; const int go = pk ? (g_may & AR_LO ? 1 : -1) : SeqFind(g_dragCs, s1, i1) ? SqGoes(s1, yy) : -1; if (go == 1 && yy < belowTop) yy = belowTop; if (go < 0) yy = -9000; else if (!go) { int k = (red - yy) / p; if (k > g_na) k = g_na; if (k < 0) k = 0; yy = red - (k ? k * p : 0) - 1; } else { int k = (yy - belowTop) / p; if (k < 0) k = 0; yy = belowTop + k * p - 1; }
             if (yy > -5000) Fill(dc, mkrect(x + 2, yy - 1, x + W - 2, yy + 1), RGB(255, 255, 255));
         }
         Frame(dc, mkrect(x, y, x + W, y + H), BRD); SqGrip(dc, x + W, y + H, "LFR_S_SIZE"); SelectObject(dc, old); DeleteObject(fT); DeleteObject(fCs); DeleteObject(fTx); DeleteObject(fEw);
@@ -103,6 +112,7 @@
     bool SqClick(const char *id, POINT Pt, RECT Area, int Button) {
         if (id[0] != 'S' || id[1] != 'Q' || !id[2] || id[3] != ':') return false; int sd, ix;
         if (id[2] == 'D' || id[2] == 'F') { if (Button == BUTTON_RIGHT) SqKill(id + 4); else SdOpen(id + 4, Pt, Area, id[2] == 'D'); return true; }
+        if (id[2] == 'T') { if (SeqFind(id + 4, sd, ix) && !sd && SqEdit(0)) { SqTo(GetPlugIn(), id + 4); RefreshSeqScreens(); } return true; }
         if (id[2] == 'P') { sqOff = sqHid ? sqOff + SqFits() : 0; RequestRefresh(); }                       // "+4": mostra as seguintes; no fim, volta ao principio
         else if (SeqFind(id + 4, sd, ix) && SqEdit(sd)) { Strip &s = sd ? g_below[ix] : g_above[ix]; if (id[2] == 'V') s.fl ^= 1; else if (SqLnd(s)) { s.fl &= ~2; if (s.box[0] == 'L') s.box[0] = 0; } else s.fl |= 2; SyMark(); RefreshSeqScreens(); }
         return true;

@@ -31,15 +31,17 @@ static bool GsSay(CPlugIn *pl, const char *cs, const char *st) {         // muda
     CFlightPlan f = pl->FlightPlanSelect(cs); if (!f.IsValid()) return false; const char *t = f.GetTrackingControllerCallsign(); if (!f.GetTrackingControllerIsMe() && t && *t) return false; CFlightPlanControllerAssignedData ad = f.GetControllerAssignedData(); const char *p = ad.GetScratchPadString(); char o[128]; scpy(o, p ? p : "", 128); if (GsMap(o) || istarts(o, "GRP/") || istarts(o, "LFR/")) o[0] = 0;
     if (!ad.SetScratchPadString(st)) return false; ad.SetScratchPadString(o); return true;
 }
+static int SqBhOf(CPlugIn *pl, int i, bool any);                         // tower/line_up_behind.h: por cima da vermelha, a espera de uma chegada
 static void SqLineUp(CPlugIn *pl) {
     for (int side = 0; side < 2; side++) for (int i = 0; i < (side ? g_nb : g_na); i++) {
         Strip &s = side ? g_below[i] : g_above[i]; if (s.arr) continue; CFlightPlan fp = pl->FlightPlanSelect(s.cs); if (!fp.IsValid()) continue; const unsigned char g = SqGs(fp), o = s.g; s.g = g; if (g == o) continue;
-        if (side && g == 2) { Strip q = SeqTake(1, i); q.rwy = true; SeqPut(0, g_na, q); i--; } else if (!side && o == 2 && g == 1) { CRadarTarget r = pl->RadarTargetSelect(s.cs); if (!SqStill(r)) continue; Strip q = SeqTake(0, i); q.rwy = q.seen = false; SeqPut(1, 0, q); i--; }
+        if (side && g == 2) { Strip q = SeqTake(1, i); q.rwy = true; SeqPut(0, g_na, q); i--; } else if (!side && o == 2 && g == 1 && SqBhOf(pl, i, true) < 0) { CRadarTarget r = pl->RadarTargetSelect(s.cs); if (!SqStill(r)) continue; Strip q = SeqTake(0, i); q.rwy = q.seen = false; SeqPut(1, 0, q); i--; }
     }
 }
+static void SqSync(CPlugIn *pl);                                         // tower/ground_states.h
 static void PkLate(Park &p);                                             // tower/strip_sync.h: o que ja se sabia desta calha pelos outros controladores
 static void PkTick(CPlugIn *pl) {                                        // 1 vez por segundo, a seguir ao SeqUpdate
-    SqLineUp(pl); static int was = 0; char st[8];
+    SqLineUp(pl); SqSync(pl); static int was = 0; char st[8];
     for (int i = 0; i < g_npk; i++) if (!PkOk(pl, g_pk[i].cs, 0)) { PkDel(i); i--; } for (auto &o : g_pkOff) if (o[0] && !PkOk(pl, o, 0)) o[0] = 0;
     for (CFlightPlan f = pl->FlightPlanSelectFirst(); f.IsValid() && g_npk < SQ_N; f = pl->FlightPlanSelectNext(f)) {
         const char *cs = f.GetCallsign(); if (!cs || !*cs) continue; bool off = false; for (auto &o : g_pkOff) if (o[0] && ieq(o, cs)) off = true; if (off || !PkOk(pl, cs, st)) continue;

@@ -192,7 +192,7 @@
                 if (mi >= 0) { HHMM(nowM + mi, b); Cell(w, 1, b, c); } const int pe = fp.GetEntryCoordinationAltitude(), al = rt.GetPosition().GetPressureAltitude(); Lvl(pe, b); Cell(w, 2, b, c, pe > 2 ? pe > al + 300 ? CF_UP : pe < al - 300 ? CF_DN : 0 : 0); Cell(w, 3, fp.GetEntryCoordinationPointName(), c);
             }
             Cell(w, 4, fd.GetAircraftFPType(), c); { int l = ad.GetClearedAltitude(); if (l > 2 && l <= ta) { b[0] = 'A'; Pad((l + 50) / 100, 2, b + 1); } else Lvl(l, b); } Cell(w, 5, b, c);
-            Cell(w, 6, ieq(fd.GetOrigin(), g_apt) ? ProcName(fd.GetSidName()) : "", c); Cell(w, 7, fd.GetDestination(), c); Cell(w, 8, AcSI(pl, fp), mine ? G : WHT);
+            { char q[12] = ""; if (ieq(fd.GetOrigin(), g_apt) || SdOn(w.cs)) SdTxt(pl, fp, false, q); Cell(w, 6, q, c); } Cell(w, 7, fd.GetDestination(), c); Cell(w, 8, AcSI(pl, fp), mine ? G : WHT);
             { CFlightPlanExtractedRoute er = fp.GetExtractedRoute(); int np = er.GetPointsNumber(), m = np > 0 ? er.GetPointDistanceInMinutes(np - 1) : -1; if (m >= 0) { HHMM(nowM + m, b); Cell(w, 9, b, c); } }
             if (arr) { bool as, ar; RtAsg(fd, as, ar); const char *s = ProcName(fd.GetStarName()); if (s && s[0]) Cell(w, 10, s, as ? c : G); else Cell(w, 10, "", G, CF_GREENBOX); Cell(w, 11, fd.GetArrivalRwy(), ar ? c : G); }
             Text2(ad.GetScratchPadString(), b); Cell(w, 14, b, c); w.key = mine ? 0 : 1 + (mi < 0 ? 999 : mi); n++;
@@ -208,7 +208,7 @@
             const int mi = fp.GetSectorEntryMinutes(); const bool ld = (st == FLIGHT_PLAN_STATE_NOTIFIED || (gnd && st == FLIGHT_PLAN_STATE_COORDINATED)) && mi <= 240; if (ld) g_load++;
             const bool tw = gnd && (ieq(o, g_apt) || ((ieq(o, "LPPT") || ieq(o, "LPPR") || ieq(o, "LPMA") || ieq(o, "LPCS")) && ieq(fd.GetDestination(), g_apt)));   // as de fora, so se vierem para Faro
             if (!(lw[LW_ETW].flt ? ld : tw) || n >= max) continue;
-            LRow &w = r[n]; RowClear(w); scpy(w.cs, fp.GetCallsign(), 12); char b[24]; const COLORREF c = co ? LGR : DIM; const char *sid = ProcName(fd.GetSidName()), *sq = fp.GetControllerAssignedData().GetSquawk(); int e;
+            LRow &w = r[n]; RowClear(w); scpy(w.cs, fp.GetCallsign(), 12); char b[24]; const COLORREF c = co ? LGR : DIM; char sid[12]; SdTxt(pl, fp, false, sid); const char *sq = fp.GetControllerAssignedData().GetSquawk(); int e;
             { char ct[8]; int t = CtotText(w.cs, ct) ? stoi(ct) : -1; if (t >= 0) e = t / 100 * 60 + t % 100; else { t = stoi(fd.GetEstimatedDepartureTime()); e = t < 0 ? nowM : t / 100 * 60 + t % 100 + 10; } if (!gnd && mi >= 0) e = nowM + mi; else { int d = (e - nowM + 2160) % 1440 - 720; if (d < 0) e = nowM; } e %= 1440; }
             Cell(w, 0, w.cs, c); HHMM(e, b); Cell(w, 1, b, c); { int l = fp.GetEntryCoordinationAltitude(); if (l <= 2) l = fd.GetFinalAltitude(); Lvl(l, b); Cell(w, 2, b, c, l > 2 && l > rt.GetPosition().GetPressureAltitude() + 300 ? CF_UP : 0); }
             Cell(w, 3, sid, fp.GetClearenceFlag() ? c : G); Cell(w, 4, fd.GetDepartureRwy(), c); Cell(w, 5, fd.GetAircraftFPType(), c); Lvl(fd.GetFinalAltitude(), b); Cell(w, 6, b, c);
@@ -218,18 +218,41 @@
         SortRows(r, n); return n;
     }
 
+    // ===================== v226: Global Departure List =====================
+    // LPPM para LPCS); as de Faro, Lisboa, Porto, Madeira e Cascais estao na ETWR List. A coluna DEP e a do TopSky: EST abre a Departure Coordination Window, depois DEP (saiu) e ABT (anular).
+    static bool GdlTwr(CPlugIn *pl, const char *o) {                     // aerodromo com torre: as partidas dele nao entram aqui
+        static const char *const S[] = { "LPPT", "LPPR", "LPFR", "LPMA", "LPCS" }; for (const char *q : S) if (ieq(o, q)) return true;
+        static char on[48][5]; static int n = 0; static DWORD at = 0; const DWORD now = GetTickCount();
+        if (!at || now - at > 5000) { at = Nz(now); n = 0; for (CController c = pl->ControllerSelectFirst(); c.IsValid() && n < 48; c = pl->ControllerSelectNext(c)) { const char *k = c.GetCallsign(); const int l = slen(k); if (l > 7 && k[4] == '_' && (ieq(k + l - 4, "_TWR") || ieq(k + l - 4, "_GND") || ieq(k + l - 4, "_DEL"))) scpy(on[n++], k, 5); } }
+        for (int i = 0; i < n; i++) if (ieq(on[i], o)) return true; return false;
+    }
+    int BuildGdl(LRow *r, int max) {
+        CPlugIn *pl = GetPlugIn(); int n = 0; const COLORREF GRY = RGB(135, 128, 118), WHT = RGB(220, 220, 220); LFR_SYSTEMTIME stm; GetSystemTime(&stm); const int nowM = stm.wHour * 60 + stm.wMinute;
+        CController me = pl->ControllerMyself(); const char *mc = me.IsValid() ? me.GetCallsign() : ""; const bool ctr = mc && (hasSub(mc, "_CTR") || hasSub(mc, "_FSS")); const CPosition arp = P(ARP_LA, ARP_LO);
+        for (CFlightPlan fp = pl->FlightPlanSelectFirst(); fp.IsValid() && n < max; fp = pl->FlightPlanSelectNext(fp)) {
+            CFlightPlanData fd = fp.GetFlightPlanData(); const char *o = fd.GetOrigin(); if (slen(o) != 4 || ieq(o, g_apt) || fp.GetFPState() == FLIGHT_PLAN_STATE_TERMINATED) continue;
+            CRadarTarget rt = RtOf(pl, fp); if (!rt.IsValid() || !rt.GetPosition().IsValid() || rt.GetPosition().GetReportedGS() > 60 || rt.GetPosition().GetPressureAltitude() > 2500 || fp.GetDistanceFromOrigin() > 8.0) continue;   // ainda no chao
+            if (ctr ? upc(o[0]) != upc(g_apt[0]) || upc(o[1]) != upc(g_apt[1]) : arp.DistanceTo(rt.GetPosition().GetPosition()) > 60.0) continue;   // CTR: todo o pais; APP e torre: 60 NM
+            if (GdlTwr(pl, o)) continue;
+            LRow &w = r[n]; RowClear(w); scpy(w.cs, fp.GetCallsign(), 12); const COLORREF c = fp.GetTrackingControllerIsMe() ? WHT : GRY; const char *g = fp.GetGroundState();
+            Cell(w, 0, w.cs, c); Cell(w, 1, o, c); Cell(w, 2, fd.GetDestination(), c); Cell(w, 3, fp.GetControllerAssignedData().GetSquawk(), c); Cell(w, 4, g && ieq(g, "DEPA") ? "ABT" : fp.GetClearenceFlag() ? "DEP" : "EST", c);
+            const int t = stoi(fd.GetEstimatedDepartureTime()), e = t < 0 ? nowM : t / 100 * 60 + t % 100; w.key = (e - nowM + 2160) % 1440; n++;
+        }
+        SortRows(r, n); return n;
+    }
+
     // ===================== v142: "Shortcut..." na barra de cima: abrir e fechar as janelas do LPPC Tools =====================
     static const char *ScName(int i) {
-        static const char *const N[] = { "Departure List", "Uncontrolled List", "Traffic Management List", "Lost List", "Clock Window", "Extended Label", "Sensor Status", "Sector List", "ETWR List",
+        static const char *const N[] = { "Departure List", "Uncontrolled List", "Traffic Management List", "Lost List", "Clock Window", "Extended Label", "Sensor Status", "Sector List", "ETWR List", "Global Departure List",
                                          "2nd Radar", "Message Window", "Active Positions", "METAR / TAF", "NOTAMs" };
-        return i >= 0 && i < 14 ? N[i] : 0;
+        return i >= 0 && i < 15 ? N[i] : 0;
     }
-    bool ScOn(int i) { return i < LW_N ? lw[i].on : i == 9 ? s2On : i == 10 ? gOn : i == 11 ? pOn : i == 12 ? mOn : nOn; }
+    bool ScOn(int i) { return i < LW_N ? lw[i].on : i == LW_N ? s2On : i == LW_N + 1 ? gOn : i == LW_N + 2 ? pOn : i == LW_N + 3 ? mOn : nOn; }
     void ScToggle(int i) {
-        if (!(i < LW_N ? M(1 << i) : M(i == 9 ? MD_S2 : i == 10 ? MD_MSG : i == 11 ? MD_POS : i == 12 ? MD_MET : MD_NOT))) return;   // so as janelas das partes que estao ligadas
+        if (!(i < LW_N ? WOn(i) : M(i == LW_N ? MD_S2 : i == LW_N + 1 ? MD_MSG : i == LW_N + 2 ? MD_POS : i == LW_N + 3 ? MD_MET : MD_NOT))) return;   // so as janelas das partes que estao ligadas
         if (i < LW_N) { lw[i].on = !lw[i].on; if (i == LW_EXT) g_extAuto = lw[i].on; SaveWin(i); }
-        else if (i == 9) { s2On = !s2On; if (!s2On) g_s2RcScr = 0; S2Save(); } else if (i == 10) { gOn = !gOn; SaveInt("LFR_G_on", gOn ? 1 : 0); } else if (i == 11) { pOn = !pOn; SaveInt("LFR_P_on", pOn ? 1 : 0); }
-        else if (i == 12) MetToggle(); else nOn = !nOn;
+        else if (i == LW_N) { s2On = !s2On; if (!s2On) g_s2RcScr = 0; S2Save(); } else if (i == LW_N + 1) { gOn = !gOn; SaveInt("LFR_G_on", gOn ? 1 : 0); } else if (i == LW_N + 2) { pOn = !pOn; SaveInt("LFR_P_on", pOn ? 1 : 0); }
+        else if (i == LW_N + 3) MetToggle(); else nOn = !nOn;
         RequestRefresh();
     }
     void S2Home() { if (!g_faro) { s2La = ARP_LA; s2Lo_ = ARP_LO; if (s2S < 3) s2S = 5; } }   // v199: fora de Faro o segundo radar abre em cima do aeroporto

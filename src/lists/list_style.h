@@ -4,21 +4,21 @@
     static int LVis(int li) { return li == LW_UNC ? 15 : li == LW_SEC ? 20 : 10; }      // linhas de cada pagina
     static const short *LSlot(int li) {                                 // inicio de cada coluna (e fim da ultima), em pixeis com a letra normal
         static const short T[] = { 0, 108, 141, 183, 198, 222, 264, 306, 375, 417, 468 }, U[] = { 0, 90, 132, 174, 216, 258, 309, 424, 496 },
-                           S[] = { 0, 91, 139, 193, 262, 331, 364, 433, 475, 544, 586, 655, 697, 730, 835, 907 }, E[] = { 0, 91, 139, 193, 262, 304, 361, 394, 436, 478, 529 };
-        return li == LW_TML ? T : li == LW_UNC ? U : li == LW_SEC ? S : li == LW_ETW ? E : 0;
+                           S[] = { 0, 91, 139, 193, 262, 331, 364, 433, 475, 544, 586, 655, 697, 730, 835, 907 }, E[] = { 0, 91, 139, 193, 262, 304, 361, 394, 436, 478, 529 }, G[] = { 0, 90, 132, 174, 216, 255 };
+        return li == LW_TML ? T : li == LW_UNC ? U : li == LW_SEC ? S : li == LW_ETW ? E : li == LW_GDL ? G : 0;
     }
     static int LRed(int li) {                                           // colunas que o "Reduced" tira
         return li == LW_DEP ? 1 << 1 | 1 << 3 | 1 << 10 : li == LW_UNC ? 1 << 3 | 1 << 5 | 1 << 6 : li == LW_TML ? 1 << 3 | 1 << 4 | 1 << 6 | 1 << 9 :
-               li == LW_SEC ? 1 << 6 | 1 << 9 | 1 << 10 | 1 << 11 | 1 << 12 | 1 << 13 | 1 << 14 : 0;
+               li == LW_SEC ? 1 << 6 | 1 << 9 | 1 << 10 | 1 << 11 | 1 << 12 | 1 << 13 | 1 << 14 : li == LW_GDL ? 1 << 2 : 0;
     }
     static const char *LSort(int li, int i) {                           // ordens de cada lista (a primeira e a normal)
         static const char *const D[] = { "TIME", "C/S", "SID", "STS" }, *const U[] = { "C/S", "ASSR", "ADEP", "ADES" }, *const T[] = { "ETO", "C/S", "AFL", "STAR" },
-                                 *const S[] = { "ETN/PEL", "COPN", "C/S", "CFL" }, *const E[] = { "COPN/ETN/PEL", "ADEP", "SID", "C/S" };
-        if (i < 0 || i > 3) return 0; return li == LW_DEP ? D[i] : li == LW_UNC ? U[i] : li == LW_TML ? T[i] : li == LW_SEC ? S[i] : li == LW_ETW ? E[i] : 0;
+                                 *const S[] = { "ETN/PEL", "COPN", "C/S", "CFL" }, *const E[] = { "COPN/ETN/PEL", "ADEP", "SID", "C/S" }, *const G[] = { "TIME", "C/S", "ADEP", "ADES" };
+        if (i < 0 || i > 3) return 0; return li == LW_DEP ? D[i] : li == LW_UNC ? U[i] : li == LW_TML ? T[i] : li == LW_SEC ? S[i] : li == LW_ETW ? E[i] : li == LW_GDL ? G[i] : 0;
     }
     static int LSortCol(int li, int i) {                                // coluna por que se ordena (-1 = a ordem normal da lista)
-        static const signed char K[5][4] = { { -1, 0, 5, 9 }, { -1, 1, 2, 4 }, { -1, 0, 1, 7 }, { -1, 3, 0, 5 }, { -1, 8, 3, 0 } };
-        const int r = li == LW_DEP ? 0 : li == LW_UNC ? 1 : li == LW_TML ? 2 : li == LW_SEC ? 3 : li == LW_ETW ? 4 : -1; return r < 0 || i < 0 || i > 3 ? -1 : K[r][i];
+        static const signed char K[6][4] = { { -1, 0, 5, 9 }, { -1, 1, 2, 4 }, { -1, 0, 1, 7 }, { -1, 3, 0, 5 }, { -1, 8, 3, 0 }, { -1, 0, 1, 2 } };
+        const int r = li == LW_DEP ? 0 : li == LW_UNC ? 1 : li == LW_TML ? 2 : li == LW_SEC ? 3 : li == LW_ETW ? 4 : li == LW_GDL ? 5 : -1; return r < 0 || i < 0 || i > 3 ? -1 : K[r][i];
     }
     int g_reen, g_load; char fndCs[12]; DWORD fndAt;                    // RE-ENTRY(n), LOAD (n), Search
     void LstInit() { g_reen = g_load = 0; fndCs[0] = 0; fndAt = 0; for (int i = 0; i < LW_N; i++) { lw[i].sort = lw[i].flt = lw[i].mask = 0; lw[i].red = i == LW_UNC; } }
@@ -140,7 +140,7 @@
             for (int c = 0; c < nc; c++) {
                 if (hid[c]) continue; int ox = 0; const int hw = TextW(dc, cols[c].h);
                 if (li == LW_DEP && c == 9) ox = (w[c] - hw) / 2;                                                              // STS centrado na coluna
-                if ((li == LW_TML && (c == 5 || c == 6)) || ((li == LW_SEC || li == LW_ETW) && (c == 1 || c == 2)) || (li == LW_SEC && c == 9) || (li == LW_UNC && c == 3)) ox = (4 * cw - hw) / 2;   // horas e PEL
+                if ((li == LW_TML && (c == 5 || c == 6)) || ((li == LW_SEC || li == LW_ETW) && (c == 1 || c == 2)) || (li == LW_SEC && c == 9) || (li == LW_UNC && c == 3) || (li == LW_GDL && c == 4)) ox = (4 * cw - hw) / 2;   // horas, PEL e DEP
                 if (li == LW_UNC && c == 6) ox = 42 * cw / 9 - hw / 2;
                 Text(dc, cx[c] + ox, yy + 1 + CP[fi] - aR, cols[c].h, HDR);
             }
@@ -155,7 +155,7 @@
                     const int by = yy + (fh - bs) / 2; const RECT b = mkrect(cx[c], by, cx[c] + bs, by + bs); Frame(dc, b, col); if (s[0] == '1') Fill(dc, mkrect(b.left + 3, b.top + 3, b.right - 3, b.bottom - 3), col);
                 } else if (f & CF_GREENBOX) Fill(dc, mkrect(cx[c] - 4, yy + 2, cx[c] + 66 * cw / 9, yy + fh + 1), GRN);
                 else {
-                    const int tw = TextW(dc, s), ox = li == LW_DEP && c == 9 ? (w[c] - tw) / 2 : li == LW_UNC && c == 6 ? 42 * cw / 9 - tw / 2 : 0; Text(dc, cx[c] + ox, ty, s, col);
+                    const int tw = TextW(dc, s), ox = li == LW_DEP && c == 9 ? (w[c] - tw) / 2 : li == LW_UNC && c == 6 ? 42 * cw / 9 - tw / 2 : li == LW_GDL && c == 4 ? (4 * cw - tw) / 2 : 0; if ((li == LW_DEP && c == 5) || (li == LW_SEC && c == 6) || (li == LW_ETW && c == 3)) TextFit(dc, cx[c], ty, s, col, w[c]); else Text(dc, cx[c] + ox, ty, s, col);
                     if (f & (CF_UP | CF_DN)) {                                // seta cheia a seguir ao nivel de entrada
                         const int ax = cx[c] + tw + cw / 2, a = cw / 2, t = ty + aR - CP[fi]; POINT p[3]; const bool up = (f & CF_UP) != 0; p[0].x = ax - a; p[1].x = ax + a; p[2].x = ax; p[0].y = p[1].y = up ? t + CP[fi] - 1 : t; p[2].y = up ? t : t + CP[fi] - 1;
                         HBRUSH br = CreateSolidBrush(col); HPEN pn = CreatePen(PS_SOLID, 1, col); HGDIOBJ ob = SelectObject(dc, br), op = SelectObject(dc, pn); Polygon(dc, p, 3); SelectObject(dc, ob); SelectObject(dc, op); DeleteObject(br); DeleteObject(pn);

@@ -28,7 +28,7 @@ static void DtEval(DtS &s, const TjP *b, int m, int nx, const CPosition &a, DWOR
     if (c < 0) { s.cd[0] = 0; return; } if (!ieq(s.cd, b[c].n)) { scpy(s.cd, b[c].n, 12); s.cdAt = now; return; } if (now - s.cdAt >= 9000) { scpy(s.pt, s.cd, 12); s.cd[0] = 0; s.bdAt = 0; RefreshAllLfr(); }
 }
 static void DtFeed(CPlugIn *pl, CFlightPlan &fp, CRadarTarget &rt) {
-    const CPosition a = rt.GetPosition().GetPosition(); const DWORD now = GetTickCount(); DtS *g = DtFind(fp.GetCallsign(), true); if (!g) return; DtS &s = *g; s.seen = now;
+    const CPosition a = rt.GetPosition().GetPosition(); const DWORD now = GetTickCount(); DtS *g = DtFind(fp.GetCallsign(), true); if (!g) return; DtS &s = *g; s.seen = now; if (SdOn(fp.GetCallsign())) { s.pt[0] = s.cd[0] = 0; s.n = 0; return; }   // RWY HDG: os primeiros pontos das SID ficam em frente a pista, e parecia ir de direto para la
     CFlightPlanControllerAssignedData ad = fp.GetControllerAssignedData(); const char *dn = ad.GetDirectToPointName(); if (!dn) dn = ""; const int h = ad.GetAssignedHeading();
     if (scmp(s.dn, dn) != 0) { scpy(s.dn, dn, 12); if (dn[0] && now - s.born > 3000) { s.nwAt = Nz(now); RefreshAllLfr(); } s.dMin = 1e9; s.gone = false; s.pt[0] = s.cd[0] = 0; s.n = 0; } if (h != s.hd) { s.hd = h; s.hdAt = now; s.pt[0] = s.cd[0] = 0; s.n = 0; }
     static TjP B[44]; CFlightPlanExtractedRoute er = fp.GetExtractedRoute(); const int n = er.GetPointsNumber();
@@ -59,7 +59,7 @@ static void DtTick(CPlugIn *pl) {                                       // 1 vez
 // proximo ponto do voo. 0 = o seguinte da rota, 1 = direto posto no EuroScope, 2 = direto visto pelo rumo, 3 = o direto do EuroScope ja passou, segue a rota, 4 = com proa: o ponto onde volta a rota, 5 = ponto da rota de um VFR (routes/vfr.h), 6 = VFR a quem so falta o destino
 static int NptOf(CFlightPlan &fp, char *o) {
     const char *cs = fp.GetCallsign(), *p = DtPt(cs), *d = fp.GetControllerAssignedData().GetDirectToPointName(); o[0] = 0; if (p[0]) { scpy(o, p, 12); return 2; }
-    const bool g = d && d[0] && DtGone(cs, d), h = fp.GetControllerAssignedData().GetAssignedHeading() > 0; if (d && d[0] && !g && (!h || VcDir(cs))) { if (TgBell() && DtNew(cs)) { o[0] = '{'; o[1] = 0; return 4; } scpy(o, d, 12); return 1; }   // v196: o quadrado (coordenada) tambem nos primeiros 5 s depois de se dar um direto: o voo sai de onde esta
+    const bool g = d && d[0] && DtGone(cs, d), h = fp.GetControllerAssignedData().GetAssignedHeading() > 0 || SdOn(cs); if (d && d[0] && !g && (!h || VcDir(cs))) { if (TgBell() && DtNew(cs)) { o[0] = '{'; o[1] = 0; return 4; } scpy(o, d, 12); return 1; }   // v196: o quadrado (coordenada) tambem nos primeiros 5 s depois de se dar um direto: o voo sai de onde esta
     if (h && TgBell()) { o[0] = '{'; o[1] = 0; return 4; }
     if (h) for (int i = 0; i < g_nVc; i++) if (g_vc[i].rj[0] && scmp(g_vc[i].cs, cs) == 0) { scpy(o, g_vc[i].rj, 12); return 4; } if (d && d[0] && !g) { scpy(o, d, 12); return 1; }
     if (VfIs(fp) && g_msgPl) { CRadarTarget rt = g_msgPl->RadarTargetSelect(cs); VfC *w = VfGet(g_msgPl, fp, rt); if (w && w->n > 2) { if (w->nx >= w->n - 1) return 6; scpy(o, w->p[w->nx].n, 12); return 5; } }   // v193: ponto VFR

@@ -2,10 +2,11 @@
 //  v182: rota prevista com vetores e diretos (radar, 2nd radar e APP Screen)
 //   . vetor fechado: sabe-se onde o aviao vira. E o sitio onde se clica com o vetor do TopSky (clicar na bolinha do aviao, esticar, clicar outra vez).
 //   . vetor aberto: so a proa (menu AHDG, ou dada por outro controlador). Supoe-se que a voa 3 minutos; a volta a rota vai a tracejado.
+//   . RWY HDG (v224): so a linha na proa da pista, a tracejado, ate 10 minutos, como o TopSky faz com uma proa dada. Sem volta a rota: nao se sabe quando e.
 //  O ponto onde volta depende do angulo: ver TjNear. Um direto, dado por quem for, comeca a rota nesse ponto.
 // ======================================================================
 enum { TJ_MAX = 96, VC_N = 24 };
-struct TjP { char n[12]; double la, lo; int min; unsigned char k; };     // k: 0 = ponto da rota, 1 = fim do vetor, 4 = fim suposto, 2 = onde volta a rota, 3 = direto; min = minutos ate la (-1 = nao se sabe)
+struct TjP { char n[12]; double la, lo; int min; unsigned char k; };     // k: 0 = ponto da rota, 1 = fim do vetor, 4 = fim suposto, 2 = onde volta a rota, 3 = direto, 5 = RWY HDG; min = minutos ate la (-1 = nao se sabe)
 struct VecSt { char cs[12]; int h; double la, lo; bool cl; char rj[12]; };   // rj = ponto onde volta a rota
 static VecSt g_vc[VC_N]; static int g_nVc = 0;
 static char g_vcCs[12] = ""; static double g_vcLa = 0, g_vcLo = 0; static DWORD g_vcAt = 0;                             // segundo clique do vetor: onde ficou a ponta
@@ -35,8 +36,8 @@ static bool DtNew(const char *cs) { const DtS *d = DtFind(cs, false); return d &
 static const char *DtPt(const char *cs) { const DtS *d = DtFind(cs, false); return d && GetTickCount() - d->seen < 90000 ? d->pt : ""; }
 static bool DtGone(const char *cs, const char *dn) { const DtS *d = DtFind(cs, false); return d && d->gone && scmp(d->dn, dn) == 0; }
 static VecSt *VcSync(CFlightPlan &fp, CRadarTarget &rt) {              // vetor em curso deste voo (0 = sem proa)
-    const char *cs = fp.GetCallsign(); int i = 0; while (i < g_nVc && scmp(g_vc[i].cs, cs) != 0) i++; const int h = fp.GetControllerAssignedData().GetAssignedHeading();
-    if (h <= 0 || (SdOn(cs) && (!rt.IsValid() || !rt.GetPosition().IsValid() || rt.GetPosition().GetReportedGS() < 60)) || (VcDir(cs) && fp.GetControllerAssignedData().GetDirectToPointName()[0])) { if (i < g_nVc) VcDel(i); return 0; } if (!rt.IsValid() || !rt.GetPosition().IsValid()) return 0;
+    const char *cs = fp.GetCallsign(); int i = 0; while (i < g_nVc && scmp(g_vc[i].cs, cs) != 0) i++; int h = fp.GetControllerAssignedData().GetAssignedHeading(); if (h <= 0) { const char *g = SdAft(cs, false); if (*g) h = stoi(g); }
+    if (h <= 0 || (rt.IsValid() && rt.GetPosition().IsValid() && rt.GetPosition().GetReportedGS() < 60) || (VcDir(cs) && fp.GetControllerAssignedData().GetDirectToPointName()[0])) { if (i < g_nVc) VcDel(i); return 0; } if (!rt.IsValid() || !rt.GetPosition().IsValid()) return 0;
     const CPosition a = rt.GetPosition().GetPosition(); int gs = rt.GetPosition().GetReportedGS(); if (gs < 90) gs = 90; const double tr = VcTrue(a, h);
     const bool ck = g_vcAt && GetTickCount() - g_vcAt < 4000 && scmp(g_vcCs, cs) == 0; if (i < g_nVc && (g_vc[i].h != h || ck)) { VcDel(i); i = g_nVc; }
     if (i >= g_nVc) {                                                    // proa nova
@@ -85,6 +86,7 @@ static double TjGo(TjV &v, double to) {                                  // minu
 static int TjBuild(CPlugIn *pl, CFlightPlan &fp, CRadarTarget &rt, TjP *o, int mx, const CPosition *ve = 0, bool raw = false) {   // ve = ponta do vetor que esta a ser esticado; raw = so os pontos que faltam, sem vetor nem direto
     static TjP B[TJ_MAX]; int nb = 0; if (!fp.IsValid() || !rt.IsValid() || !rt.GetPosition().IsValid()) return 0;
     const CPosition a = rt.GetPosition().GetPosition(); const int gs = rt.GetPosition().GetReportedGS(); const char *cs = fp.GetCallsign(); CFlightPlanExtractedRoute er = fp.GetExtractedRoute(); const int n = er.GetPointsNumber();
+    if (const int rh = ve || raw ? 0 : SdDir(cs)) { int m = 0; for (; m < 2 && m < mx; m++) { TjP &t = o[m]; scpy(t.n, m ? "RWY HDG" : "", 12); VcGo(a, VcTrue(a, rh), (gs < 160 ? 200 : gs) / 60.0 * 5 * (m + 1), t.la, t.lo); t.min = gs >= 40 ? 5 * (m + 1) : -1; t.k = 5; } return m; }
     int k0 = er.GetPointsAssignedIndex(), k2 = k0; if (k0 < 0 || k0 >= n) { k0 = er.GetPointsCalculatedIndex(); if (k0 < 0 || k0 >= n) k0 = 0; k2 = k0 + 1; } int k = k0; while (k < n && er.GetPointDistanceInMinutes(k) < 0) k++; if (k >= n) k = k2 < n ? k2 : k0;   // os que ja passou ficam de fora
     if (n - k <= 1 && n - k2 > 1) k = k2;                                // sem tempos do EuroScope: conta a partir do troco onde vai
     const char *di = ve || raw ? "" : DtPt(cs); if (di[0]) { int x = 0; while (x < n && !ieq(er.GetPointName(x), di)) x++; if (x < n) k = x; }   // v185: voa de direto para este
@@ -95,7 +97,7 @@ static int TjBuild(CPlugIn *pl, CFlightPlan &fp, CRadarTarget &rt, TjP *o, int m
     } else if (nb <= 1) {                                                // so ficava uma linha para o destino: a rota da rede, com a STAR, se tiver mais pontos
         Trf *r = TrfFind(cs); RtCache *c = r ? RtGet(*r, 1) : 0; if (c && c->st == 3) { int x = RtNext(*c, *r, a.m_Latitude, a.m_Longitude); if (c->n - x > nb) for (nb = 0; x < c->n && nb < TJ_MAX; x++) { TjP &p = B[nb++]; scpy(p.n, c->p[x].n, 12); p.la = c->p[x].la; p.lo = c->p[x].lo; p.min = -1; p.k = 0; } }
     }
-    VecSt *v = ve || raw || di[0] ? 0 : VcSync(fp, rt); const char *dn = fp.GetControllerAssignedData().GetDirectToPointName(); int m = 0, j = 0; if (di[0]) dn = di; else if (dn && DtGone(cs, dn)) dn = 0;
+    VecSt *v = ve || raw || di[0] ? 0 : VcSync(fp, rt); const char *dn = fp.GetControllerAssignedData().GetDirectToPointName(); if (!dn || !*dn) dn = SdAft(cs, true); int m = 0, j = 0; if (di[0]) dn = di; else if (dn && DtGone(cs, dn)) dn = 0;
     if (ve || v) { TjP &t = o[m++]; t.n[0] = 0; t.la = ve ? ve->m_Latitude : v->la; t.lo = ve ? ve->m_Longitude : v->lo; t.min = -1; t.k = ve || v->cl ? 1 : 4; if (nb) { j = TjNear(B, nb, t.la, t.lo, a); B[j].k = 2; if (!ve) scpy(v->rj, B[j].n, 12); } }
     else if (dn && dn[0] && !raw) {
         while (j < nb && !ieq(B[j].n, dn)) j++; if (j < nb) B[j].k = 3;

@@ -28,9 +28,9 @@ static bool SyOut(CPlugIn *pl, char m[][72], int n) {
     for (int e = 1; e >= 0 && !ok; e--) {                                // primeiro os que nao tem texto
         for (int i = 0; i < g_nb && !ok; i++) { CFlightPlan f = pl->FlightPlanSelect(g_below[i].cs); ok = SyVia(f, m, n, e != 0); }
         for (int i = 0; i < g_na && !ok; i++) { CFlightPlan f = pl->FlightPlanSelect(g_above[i].cs); ok = SyVia(f, m, n, e != 0); }
-        for (int far = 0; far < 2 && !ok; far++) for (CFlightPlan f = pl->FlightPlanSelectFirst(); f.IsValid() && !ok; f = pl->FlightPlanSelectNext(f)) {   // os de Faro; depois outro qualquer a menos de 100 NM
+        for (int far = 0; far < 3 && !ok; far++) for (CFlightPlan f = pl->FlightPlanSelectFirst(); f.IsValid() && !ok; f = pl->FlightPlanSelectNext(f)) {   // os de Faro; depois outro qualquer a menos de 100 NM; so se nao houver nenhum desses livre, um mais longe
             CFlightPlanData d = f.GetFlightPlanData(); const bool lf = ieq(d.GetOrigin(), g_apt) || ieq(d.GetDestination(), g_apt); CRadarTarget r = f.GetCorrelatedRadarTarget(); const double q = r.IsValid() && r.GetPosition().IsValid() ? arp.DistanceTo(r.GetPosition().GetPosition()) : 9999;
-            if (far ? !lf && q < 100 : lf && (ieq(d.GetOrigin(), g_apt) || q < 100)) ok = SyVia(f, m, n, e != 0);
+            if (far == 2 ? !lf && q >= 100 && q < 400 : far ? !lf && q < 100 : lf && (ieq(d.GetOrigin(), g_apt) || q < 100)) ok = SyVia(f, m, n, e != 0);
         }
     }
     g_syTx = false; return ok;
@@ -137,21 +137,23 @@ static void SyApply(CPlugIn *pl) {                                      // ficar
 }
 // ---- v190: as outras mudancas (core/shared_values.h): "chave=valor;chave=valor;..." com _ em vez de espaco
 static void KvApply(const char *k, const char *v) {                    // chegou uma mudanca de outro controlador
-    if (!M(k[0] == 'H' ? MD_SEQ : k[0] == 'Z' ? MD_SEQ | MD_DEP | MD_SLOT : k[0] == 'C' ? MD_SLOT : k[0] == 'V' ? MD_RTE : k[0] == 'P' ? MD_SEQ | MD_ARR | MD_APPW | MD_DEP : k[0] == 'T' || k[0] == 'N' ? MD_APPS : MD_ATIS)) return;
+    if (!M(k[0] == 'H' || k[0] == 'G' || k[0] == 'F' ? MD_SEQ | MD_DEP | MD_SEC | MD_ETW | MD_EXT | MD_RTE | MD_LAB | MD_S2 | MD_TRF | MD_APPS : k[0] == 'Z' ? MD_SEQ | MD_DEP | MD_SLOT : k[0] == 'C' ? MD_SLOT : k[0] == 'V' ? MD_RTE : k[0] == 'P' ? MD_SEQ | MD_ARR | MD_APPW | MD_DEP : k[0] == 'S' ? MD_SEQ : k[0] == 'T' || k[0] == 'N' ? MD_APPS : MD_ATIS)) return;
     if (k[0] == 'Z' && M(MD_SLOT) && g_zMe) return;                      // valem as minhas
-    KvPut(k, v, false);
+    const bool sm = k[0] == 'P' && KvFind(k) && ieq(KvGet(k), v); KvPut(k, v, false);
     if (k[0] == 'C' && !k[1]) { int a[3] = { -1, -1, -1 }, i = 0; for (const char *p = v; *p && i < 3; i++) { a[i] = stoi(p); while (*p && *p != '/') p++; if (*p) p++; } if (a[0] >= 0 && a[0] <= 60) g_capRate = a[0]; if (a[1] >= 1 && a[1] <= 60) g_capArr = a[1]; if (a[2] >= 0 && a[2] <= 2) g_bravoMode = a[2]; }
     else if (k[0] == 'V') { for (int i = g_nVc - 1; i >= 0; i--) if (ieq(g_vc[i].cs, k + 1)) VcDel(i); }
-    else if (k[0] == 'P' && k[1]) { SetStandOf(k + 1, v); int sd, ix; if (SeqFind(k + 1, sd, ix)) { Strip &s = sd ? g_below[ix] : g_above[ix]; if (s.arr) scpy(s.stand, v, 8); } }   // stand escolhida na janela APP
+    else if (k[0] == 'P' && k[1]) { SgLay(k + 1, v, v[0] != 0); if (!sm) SgGot(k + 1); }   // stand escolhida por outro controlador: se o voo for meu, passo-a ao Ground Radar de todos (tower/stand_for_all.h)
+    else if (k[0] == 'S' && k[1]) { if (!v[0]) SqGot(k + 1); }          // T/O dado ou anulado por quem nao tem o voo (tower/ground_states.h)
     else if (k[0] == 'T' || k[0] == 'N') g_cmAt = GetTickCount();        // janelas a parte: escrever ja o dados.js
     else if (k[1] >= '0' && k[1] <= '9' && !k[2]) AtKvIn(k[0], k[1] - '0', v);
 }
 static void KvTake(char *p) {
     while (*p) { char *k = p; while (*p && *p != '=' && *p != ';') p++; if (*p != '=') { if (*p) p++; continue; } *p++ = 0; char *v = p; while (*p && *p != ';') { if (*p == '_') *p = ' '; else if (*p == '~') *p = '_'; p++; } if (*p) *p++ = 0; if (*k && slen(k) < 14 && slen(v) < 60) KvApply(k, v); } RefreshAllLfr();
 }
+static bool SyAll() { return MA() || M(MD_SEQ | MD_ATIS | MD_RTE | MD_APPS | MD_APPW | MD_SLW); }   // v224: as outras partes (listas e etiquetas soltas) so passam aos outros o RWY HDG (e a DEP ARR List a stand)
 static bool KvFlush(CPlugIn *pl) {                                      // ate 440 letras de cada vez; true = ja nao ha nada para mandar
     static char o[470], m[9][72]; KvR *u[60]; int k = 0, n = 0; bool more = false;
-    for (int i = 0; i < KV_N; i++) { KvR &r = g_kv[i]; if (!r.k[0] || !r.send) continue; if (n == 60 || k + slen(r.k) + slen(r.v) + 2 > 440) { more = true; continue; } for (const char *p = r.k; *p; p++) o[k++] = *p; o[k++] = '='; for (const char *p = r.v; *p; p++) o[k++] = *p == ' ' ? '_' : *p == '_' ? '~' : *p == ';' || *p == ':' ? '.' : *p; o[k++] = ';'; u[n++] = &r; }
+    for (int i = 0; i < KV_N; i++) { KvR &r = g_kv[i]; if (!r.k[0] || !r.send) continue; if (r.k[0] != 'H' && r.k[0] != 'G' && r.k[0] != 'F' && !(r.k[0] == 'P' && M(MD_ARR)) && !SyAll()) { r.send = false; continue; } if (n == 60 || k + slen(r.k) + slen(r.v) + 2 > 440) { more = true; continue; } for (const char *p = r.k; *p; p++) o[k++] = *p; o[k++] = '='; for (const char *p = r.v; *p; p++) o[k++] = *p == ' ' ? '_' : *p == '_' ? '~' : *p == ';' || *p == ':' ? '.' : *p; o[k++] = ';'; u[n++] = &r; }
     if (!k) return true; if (!SyOut(pl, m, SyPack('K', o, k, m))) return false; g_syN++; for (int i = 0; i < n; i++) u[i]->send = false; return !more;
 }
 static bool KvAny() { for (int i = 0; i < KV_N; i++) if (g_kv[i].k[0] && g_kv[i].v[0]) return true; return false; }
@@ -186,7 +188,7 @@ static void SyTick(CPlugIn *pl) {                                       // 1 vez
     if (ask < 4 && now - since > 12000 && now - askAt > 5000) { askAt = now; static char m[1][72]; int j = SyHead(m[0], 'R'); m[0][j++] = SyMe()[0]; m[0][j++] = SyMe()[1]; m[0][j++] = g_syLv; m[0][j] = 0; if (g_syAt || g_syHave) ask = 4; else if (SyOut(pl, m, 1)) { ask = 4; g_syHi = true; told = g_syLv != '0'; } else ask++; }   // acabei de entrar: peco a lista (se ainda nao a tenho)
     if (!g_syHi && now - since > 12000 && now - hiAt > 10000) { hiAt = now; g_syHi = SyHi(pl, false); if (g_syHi) told = g_syLv != '0'; } if (g_syHiT && (int)(now - g_syHiT) >= 0) g_syHiT = SyHi(pl, true) ? 0 : Nz(now + 5000);   // digo que tenho o plugin
     if (g_syRe && (int)(now - g_syRe) >= 0) { g_syRe = 0; if (g_na + g_nb > 0) SySend(pl, g_syTo); if (PkAny()) PkSend(pl, g_syTo); g_syTo[0] = 0; KvAll(pl); g_kvTx = now - 1500; }
-    if (M(MD_SLOT) && (g_std || KvFind("C") || (g_capRate > 0 && !(g_capDef && !g_faro)))) KvScan(); if (g_kvAt && now - g_kvAt > 700 && now - g_kvTx > 2500) { g_kvTx = now; if (KvFlush(pl)) g_kvAt = 0; else if (now - g_kvAt > 120000) g_kvAt = 0; }   // sem nenhum voo por onde mandar: tenta durante dois minutos
+    if (M(MD_SLOT) && (g_std || KvFind("C") || (g_capRate > 0 && !(g_capDef && !g_faro)))) KvScan(); if (g_kvAt && now - g_kvAt > 700 && now - g_kvTx > 2500) { g_kvTx = now; if (KvFlush(pl)) g_kvAt = 0; else { if (now - g_kvAt > 10000) SgWarn(pl); if (now - g_kvAt > 900000) g_kvAt = 0; } }   // sem nenhum voo por onde mandar: tenta durante um quarto de hora
     if (g_syAt && !g_dragCs[0] && !g_bxCs[0]) { if (SySend(pl)) { g_syAt = 0; g_syHave = Nz(now); g_syMine = true; } else if (now - g_syAt > 60000) g_syAt = 0; }
     if (g_pkAt && !g_dragCs[0] && !g_bxCs[0] && (PkSend(pl) || now - g_pkAt > 60000)) g_pkAt = 0;   // sem nenhum voo por onde mandar: tenta durante um minuto
 }

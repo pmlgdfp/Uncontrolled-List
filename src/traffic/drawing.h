@@ -46,7 +46,7 @@
         const int rfl = fp.GetFinalAltitude(), c = ad.GetClearedAltitude(); if (rfl > 0) { int f = (rfl + 50) / 100; Pad(f > 999 ? 999 : f, 3, a.rfl); }
         { const int pe = EvPel(fp); if (pe) Lv(a.cfl, pe, ta); else if (c == 1 || c == 2) scpy(a.cfl, "CA", 4); else Lv(a.cfl, c > 2 ? c : rfl, ta); EvPut(fp, a.cfl, false); }   // v196: PEL e triangulo
         const int nk = NptOf(fp, a.npt);                               // routes/directs.h
-        { int h = ad.GetAssignedHeading(); if (nk == 2 || (nk == 1 && (h <= 0 || VcDir(a.cs)))) scpy(a.ahdg, a.npt, 12); else if (h > 0) Pad(h, 3, a.ahdg);   // AHDG: a proa dada ou o ponto do direto
+        { int h = ad.GetAssignedHeading(); if (SdOn(a.cs)) scpy(a.ahdg, "RWY HDG", 12); else if (h <= 0 && nk != 1 && nk != 2 && (*SdAft(a.cs, false) || *SdAft(a.cs, true))) { const char *g = SdAft(a.cs, false); scpy(a.ahdg, *g ? g : SdAft(a.cs, true), 12); } else if (nk == 2 || (nk == 1 && (h <= 0 || VcDir(a.cs)))) scpy(a.ahdg, a.npt, 12); else if (h > 0) Pad(h, 3, a.ahdg);   // AHDG: a proa dada ou o ponto do direto
           int s = ad.GetAssignedSpeed(), m = ad.GetAssignedMach(); if (s > 0) Pad((s + 5) / 10 > 99 ? 99 : (s + 5) / 10, 2, a.asp); else if (m > 0) { a.asp[0] = 'M'; itos(m, b); scpy(a.asp + 1, b, 5); } int q = ad.GetAssignedRate(); if (q > 0) { itos((q + 50) / 100, b); scpy(a.arc, b, 6); } }
         Lv(a.xfl, fp.GetExitCoordinationAltitude(), ta); EvPut(fp, a.xfl, true); scpy(a.copx, fp.GetExitCoordinationPointName(), 12); scpy(a.copn, fp.GetEntryCoordinationPointName(), 12); scpy(a.si, AcSI(pl, fp), 8); a.cp = CpState(a.cs); a.sa = StOn(a.cs); a.ms = StMs(a.cs); AcFin(a, AcInf(a.ades, fd.GetRoute()));
     }
@@ -172,8 +172,8 @@
         static TjP T[TJ_MAX]; const int n = TjBuild(GetPlugIn(), fp, rt, T, TJ_MAX, ve); const CPosition ac = rt.GetPosition().GetPosition(); POINT a = AcXY(m, ac.m_Latitude, ac.m_Longitude); static RtLb l; l.n = 0;
         if (n < 1) { if (full) Text(dc, a.x - 32, a.y + 10, "NO ROUTE", RtWht()); return; } bool dash = false;
         for (int i = 0; i < n; i++) {
-            const TjP &p = T[i]; const POINT b = AcXY(m, p.la, p.lo); if (dash) RtDash(dc, a, b); else RtLeg(dc, a, b, i == 0); dash = p.k == 4; a = b;
-            RtLabel(dc, l, b, p.min >= 0 ? now + p.min : -1, i + 1 == n || p.k); if (!full && (p.k == 2 || p.k == 3)) break;
+            const TjP &p = T[i]; const POINT b = AcXY(m, p.la, p.lo); if (dash || p.k == 5) RtDash(dc, a, b); else RtLeg(dc, a, b, i == 0); dash = p.k == 4; a = b;
+            POINT q = b; if (p.k == 5) q.y += 5; RtLabel(dc, l, q, p.min >= 0 ? now + p.min : -1, i + 1 == n || p.k); if (p.k == 5 && p.n[0] && PtIn(b, g_ax.ra, 0)) Text(dc, b.x - TextW(dc, p.n) / 2, b.y - 18, p.n, RtHor()); if (!full && (p.k == 2 || p.k == 3 || p.k == 5)) break;
         }
     }
     // v185: o voo do vetor que esta a ser esticado. Com a rota dele a vista, em vez dela desenha-se ja como vai ficar (antes as horas novas caiam em cima das antigas)

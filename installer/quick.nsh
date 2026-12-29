@@ -26,6 +26,8 @@ LangString QEXE ${LANG_PORTUGUESE} "Não encontrei o EuroScope.exe.$\r$\n$\r$\nN
 !endif
 LangString QDONE ${LANG_ENGLISH} "${QFIN_EN}"
 LangString QDONE ${LANG_PORTUGUESE} "${QFIN_PT}"
+LangString QRST ${LANG_ENGLISH} "The new font is installed, but Windows is still using the old one.$\r$\n$\r$\nRestart the computer (Restart, not Shut down) and then open EuroScope."
+LangString QRST ${LANG_PORTUGUESE} "A letra nova está instalada, mas o Windows ainda está a usar a antiga.$\r$\n$\r$\nReinicia o computador (Reiniciar, não Encerrar) e depois abre o EuroScope."
 !define ROOTS '"$RT" "$APPDATA\EuroScope" "$PROGRAMFILES32\EuroScope" "$PROGRAMFILES64\EuroScope" "$DOCUMENTS\EuroScope"'
 !macro TELL ICON TEXT
   ${If} $TT == 1
@@ -144,7 +146,15 @@ Function .onInit
 FunctionEnd
 Function .onInstSuccess
   ${If} $DONE = 0
-    !insertmacro TELL MB_ICONINFORMATION "$(QDONE)"
+    ${If} ${RebootFlag}
+!ifdef FONT
+      !insertmacro TELL MB_ICONEXCLAMATION "$(QRST)"
+!else
+      !insertmacro TELL MB_ICONEXCLAMATION "$(QDONE)$\r$\n$\r$\n$(QRST)"
+!endif
+    ${Else}
+      !insertmacro TELL MB_ICONINFORMATION "$(QDONE)"
+    ${EndIf}
   ${EndIf}
 !ifdef APP
   ${If} $DONE = 0

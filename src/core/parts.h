@@ -8,12 +8,12 @@
 enum { MD_DEP = 1, MD_UNC = 2, MD_TML = 4, MD_LOST = 8, MD_CLK = 16, MD_EXT = 32, MD_SEN = 64, MD_SEC = 128, MD_ETW = 256,   // os bits 0 a 8 sao as janelas LW_
        MD_S2 = 1 << 9, MD_STCA = 1 << 10, MD_SEQ = 1 << 11, MD_ARR = 1 << 12, MD_TIM = 1 << 13, MD_APPW = 1 << 14, MD_CPD = 1 << 15, MD_MSG = 1 << 16, MD_MET = 1 << 17, MD_NOT = 1 << 18,
        MD_ATIS = 1 << 19, MD_RTE = 1 << 20, MD_VFR = 1 << 21, MD_LAB = 1 << 22, MD_TRF = 1 << 23, MD_SCR = 1 << 24, MD_SLOT = 1 << 25, MD_POS = 1 << 26, MD_APPS = 1 << 27, MD_FULL = 1 << 28, MD_SLW = 1 << 29, MD_TMA = 1 << 30, MD_ALL = 0x7FFFFFFF };
-// segundo grupo: chao, rato, teclas, indicativo sempre, autorizacao automatica, plano das zonas, aviso de mapas novos, letra das janelas do TopSky, barra de baixo
-enum { MX_GND = 1, MX_MOU = 2, MX_KEY = 4, MX_CSN = 8, MX_AUT = 16, MX_AUP = 32, MX_UPD = 64, MX_TSF = 128, MX_BAR = 256, MX_ALL = 511 };
+// segundo grupo: chao, rato, teclas, indicativo sempre, autorizacao automatica, plano das zonas, aviso de mapas novos, letra das janelas do TopSky, barra de baixo, Global Departure List
+enum { MX_GND = 1, MX_MOU = 2, MX_KEY = 4, MX_CSN = 8, MX_AUT = 16, MX_AUP = 32, MX_UPD = 64, MX_TSF = 128, MX_BAR = 256, MX_GDL = 512, MX_ALL = 1023 };
 struct ModName { const char *f, *n; int m, x; };
 static const ModName g_modN[] = {
-    { "radarlabels", "Radar Labels", MD_LAB }, { "extendedlabel", "Extended Label", MD_EXT }, { "departurelist", "Departure List", MD_DEP | MD_SLOT }, { "uncontrolledlist", "Uncontrolled List", MD_UNC },
-    { "trafficmanagementlist", "Traffic Management List", MD_TML }, { "lostlist", "Lost List", MD_LOST }, { "sectorlist", "Sector List", MD_SEC }, { "etwrlist", "ETWR List", MD_ETW }, { "radarclock", "Radar Clock", MD_CLK },
+    { "radarlabels", "Radar Labels", MD_LAB }, { "extendedlabel", "Extended Label", MD_EXT }, { "departurelist", "Departure List", MD_DEP | MD_SLOT, MX_GDL }, { "uncontrolledlist", "Uncontrolled List", MD_UNC },
+    { "trafficmanagementlist", "Traffic Management List", MD_TML }, { "lostlist", "Lost List", MD_LOST }, { "sectorlist", "Sector List", MD_SEC }, { "etwrlist", "ETWR List", MD_ETW }, { "globaldeparturelist", "Global Departure List", 0, MX_GDL }, { "radarclock", "Radar Clock", MD_CLK },
     { "sensorstatus", "Sensor Status", MD_SEN }, { "secondradar", "Second Radar", MD_S2 | MD_TRF }, { "conflictalert", "Conflict Alert", MD_STCA }, { "runwaysequence", "Runway Sequence", MD_SEQ },
     { "deparrlist", "DEP ARR List", MD_ARR }, { "deparrtimer", "DEP ARR Timer", MD_TIM }, { "routesandvectors", "Routes and Vectors", MD_RTE | MD_EXT }, { "vfrroutes", "VFR Routes", MD_VFR | MD_RTE },
     { "cpdlclabels", "CPDLC Labels", MD_CPD }, { "messagewindow", "Message Window", MD_MSG }, { "metarbar", "METAR Bar", MD_MET }, { "notamwindow", "NOTAM Window", MD_NOT }, { "trafficbeyondrange", "Traffic Beyond Range", MD_TRF }, { "activepositions", "Active Positions", MD_POS },

@@ -426,14 +426,15 @@ static void SeqUpdate(CPlugIn *pl) {
             // chegada: entra por ordem de ETO, de cima para baixo (a mais longe fica em cima)
             double eto = dmin / (double)gs;
             int at = 0;
-            while (at < g_na && g_above[at].arr && !g_above[at].rwy) {
-                CRadarTarget o = pl->RadarTargetSelect(g_above[at].cs);
+            for (int j = 0; j < g_na && !g_above[j].rwy; j++) {                    // v228: pode haver partidas pelo meio (line up behind)
+                if (!g_above[j].arr) continue;
+                CRadarTarget o = pl->RadarTargetSelect(g_above[j].cs);
                 if (!o.IsValid()) break;
                 CRadarTargetPositionData op = o.GetPosition();
                 CPosition oa = op.GetPosition();
                 double od = t10.DistanceTo(oa); double o2 = t28.DistanceTo(oa); if (o2 < od) od = o2;
                 int og = op.GetReportedGS(); if (og < 60) break;
-                if (od / (double)og > eto) at++; else break;
+                if (od / (double)og > eto) at = j + 1; else break;
             }
             SeqPut(0, at, s);
         }

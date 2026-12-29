@@ -9,7 +9,7 @@ static void ScAll(int i);                                            // abrir/fe
 static bool FkKey(WPARAM wp, LPARAM lp) {
     if (wp < 0x70 || wp > 0x7B || !(GetKeyState(0x11) & 0x8000)) return false;
     // letra do Alt+letra do TopSky (TopSkySettings.txt), ou -(janela + 1) do LPPC Tools; 0 = sem funcao na VATSIM
-    static const short UP[12] = { 0, -10, 'R', 'S', 'Q', 'U', 0, 0, 'E', 'A', 'F', 'M' }, DN[12] = { 'T', 'D', 'I', 'O', -11, 0, 0, 0, 0, -13, -14, 'N' };
+    static const short UP[12] = { 0, -11, 'R', 'S', 'Q', 'U', 0, 0, 'E', 'A', 'F', 'M' }, DN[12] = { 'T', 'D', 'I', 'O', -12, 0, 0, 0, 0, -14, -15, 'N' };
     int f = (GetKeyState(0x10) & 0x8000 ? DN : UP)[wp - 0x70]; if (!f) return false;
     if (lp & 0xC0000000) return true;                                // repeticao ou largar a tecla
     if (f > 0) FkAlt(f); else ScAll(-f - 1);
