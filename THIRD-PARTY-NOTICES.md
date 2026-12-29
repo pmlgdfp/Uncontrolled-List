@@ -6,7 +6,7 @@
 
 The plug-in has its fonts inside.
 
-- **Radar fonts.** Accented letters from B612 Mono. Copyright 2012 The B612 Project Authors (https://github.com/polarsys/b612). SIL Open Font License 1.1.
+- **Radar fonts.** Accented letters from B612 Mono. Copyright 2012 The B612 Project Authors (https://github.com/polarsys/b612). Other alphabets from Noto Sans Mono. Copyright 2022 The Noto Project Authors (https://github.com/notofonts/latin-greek-cyrillic). SIL Open Font License 1.1.
 - **Font of the lists.** Courier Bold bitmaps. Copyright 1984-1989, 1994 Adobe Systems Incorporated. Copyright 1988, 1994 Digital Equipment Corporation.
 - **Font of the areas.** Lucida bitmaps. Copyright Bigelow & Holmes 1986, 1985. Lucida is a registered trademark of Bigelow & Holmes.
 
