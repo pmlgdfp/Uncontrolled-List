@@ -101,7 +101,9 @@ O principal é o [`lpfr.cpp`](lpfr.cpp): junta as partes todas e recebe os cliqu
 | [`tower/rwy_sequence.h`](tower/rwy_sequence.h) | A janela RWY Sequence. |
 | [`tower/dep_sequence.h`](tower/dep_sequence.h) | As regras da DEP Sequence. |
 | [`tower/dep_sequence_window.h`](tower/dep_sequence_window.h) | A janela DEP Sequence. |
+| [`tower/sid_menu.h`](tower/sid_menu.h) | A lista que abre ao clicar na SID de uma calha: as SID da pista, RWY HDG e a rota. |
 | [`tower/runway_state.h`](tower/runway_state.h) | Quem está na pista. |
+| [`tower/ctot_network.h`](tower/ctot_network.h) | O CTOT da rede (vIFF), de minuto a minuto. |
 | [`tower/strip_areas.h`](tower/strip_areas.h) | Quem mexe em que calhas: a GND em baixo, a TWR em cima. |
 | [`tower/strip_letter.h`](tower/strip_letter.h) | A casa para escrever uma letra na fita. |
 | [`tower/strip_sync.h`](tower/strip_sync.h) | As fitas iguais em todos os controladores. |

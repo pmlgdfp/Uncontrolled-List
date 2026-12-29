@@ -101,7 +101,9 @@ The main file is [`lpfr.cpp`](lpfr.cpp): it joins all the parts and receives the
 | [`tower/rwy_sequence.h`](tower/rwy_sequence.h) | The RWY Sequence window. |
 | [`tower/dep_sequence.h`](tower/dep_sequence.h) | The rules of the DEP Sequence. |
 | [`tower/dep_sequence_window.h`](tower/dep_sequence_window.h) | The DEP Sequence window. |
+| [`tower/sid_menu.h`](tower/sid_menu.h) | The list that opens when the SID of a strip is clicked: the SIDs of the runway, RWY HDG and the route. |
 | [`tower/runway_state.h`](tower/runway_state.h) | Who is on the runway. |
+| [`tower/ctot_network.h`](tower/ctot_network.h) | The CTOT of the network (vIFF), once a minute. |
 | [`tower/strip_areas.h`](tower/strip_areas.h) | Who moves which strips: GND below, TWR above. |
 | [`tower/strip_letter.h`](tower/strip_letter.h) | The cell to type a letter on the strip. |
 | [`tower/strip_sync.h`](tower/strip_sync.h) | The same strips on all the controllers. |

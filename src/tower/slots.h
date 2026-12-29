@@ -69,6 +69,11 @@ static CtotRec *CtotFind(const char *cs) {
     for (int i = 0; i < 64; i++) if (g_ctot[i].used && ieq(g_ctot[i].cs, cs)) return &g_ctot[i];
     return 0;
 }
+static int NcOf(const char *cs, int *tx = 0); static int NcHm(const char *p); static const char *KvGet(const char *k); static void KvSet(const char *k, const char *v); static const char *KvCs(char a, const char *cs);
+static bool g_zMe = true;                                                // as horas calculadas aqui valem para todos (ha outro controlador a calcular: valem as dele, tower/strip_sync.h)
+static int CtotMin(const char *cs) {                                     // v220: o CTOT de um voo, em minutos do dia; -1 = nao tem. Primeiro o da rede (tower/ctot_network.h), depois o das slots de Faro, daqui ou de outro controlador (chave Z)
+    const int n = NcOf(cs); if (n >= 0) return n; if (M(MD_SLOT) && g_zMe) { const CtotRec *r = CtotFind(cs); return r ? r->ctot : -1; } const char *v = KvGet(KvCs('Z', cs)); return NcHm(v);
+}
 static void CtotSet(const char *cs, int t) {
     CtotRec *r = CtotFind(cs);
     if (!r) for (int i = 0; i < 64; i++) if (!g_ctot[i].used) { r = &g_ctot[i]; break; }
@@ -79,8 +84,12 @@ static void CtotSet(const char *cs, int t) {
 }
 // minutos que faltam para fechar a janela do CTOT (CTOT+10); 999 = sem CTOT
 static int CtotLeft(const char *cs) {
-    CtotRec *r = CtotFind(cs); if (!r) return 999;
-    return RelMin(r->ctot, NowSecOfDay() / 60) + 10;
+    const int c = CtotMin(cs); return c < 0 ? 999 : RelMin(c, NowSecOfDay() / 60) + 10;
+}
+// v221: a cor do CTOT nas calhas, para nao ser preciso fazer contas: 2 = ainda e cedo (amarelo), 1 = esta na hora (verde), 3 = esta a passar ou ja passou (vermelho)
+//  Na pista conta a descolagem: de CTOT-5 a CTOT+10. No stand conta o push, que e antes: menos os minutos de rolagem. Vermelho a partir dos ultimos 3 minutos.
+static int CtotHue(const char *cs, bool stand) {
+    int tx = SLOT_TAXI; NcOf(cs, &tx); const int c = CtotMin(cs), d = RelMin(c, NowSecOfDay() / 60) - (stand ? tx : 0); return d > 5 ? 2 : d >= -7 ? 1 : 3;
 }
 // aviso quando faltam 5 min para acabar a janela do CTOT e o aviao ainda nao descolou
 static void CtotWarn(CPlugIn *pl) {
@@ -104,8 +113,7 @@ static void CtotWarn(CPlugIn *pl) {
 static void CtotClear(const char *cs) { CtotRec *r = CtotFind(cs); if (r) r->used = false; }
 // CTOT de um voo em "hhmm" (vazio se nao tem)
 static bool CtotText(const char *cs, char *o) {
-    o[0] = 0; CtotRec *r = CtotFind(cs); if (!r) return false;
-    int m = r->ctot;
+    o[0] = 0; const int m = CtotMin(cs); if (m < 0) return false;
     o[0] = (char)('0' + m / 600); o[1] = (char)('0' + (m / 60) % 10); o[2] = (char)('0' + (m % 60) / 10); o[3] = (char)('0' + m % 10); o[4] = 0;
     return true;
 }
@@ -135,6 +143,7 @@ static int SlotPlace(int m, bool arr) {          // primeiro minuto livre a part
     SlotTake(m, arr); return m;
 }
 
+static void CtotTell();                                                  // core/shared_values.h: as horas daqui passam para os outros controladores
 static void SlotUpdate(CPlugIn *pl) {
     if (g_capRate <= 0 || (g_capDef && !g_faro)) { for (int i = 0; i < 64; i++) g_ctot[i].used = false; g_nSl = 0; for (int i = 0; i < SLOT_H; i++) g_bT[i] = g_bA[i] = 0; return; }
     if (g_capArr <= 0 || g_capArr > g_capRate) g_capArr = g_capRate;
@@ -184,7 +193,7 @@ static void SlotUpdate(CPlugIn *pl) {
         }
         if (nd < 64) {
             Dep &d = deps[nd++]; scpy(d.cs, cs, 12); d.plan = plan; d.keep = -1000;
-            CtotRec *c = CtotFind(cs);
+            CtotRec *c = CtotFind(cs); const int nt = NcOf(cs); if (nt >= 0) { const int r = RelMin(nt, now); d.keep = r < 0 ? 0 : r > SLOT_H - 1 ? SLOT_H - 1 : r; d.plan = d.keep; if (c) c->used = false; c = 0; }      // tem CTOT da rede: fica com esse minuto
             if (c) {
                 int r = RelMin(c->ctot, now);               // minutos ate ao CTOT
                 // so muda se ja nao consegue descolar ate CTOT+10 (pushar 10-15 min antes do CTOT e normal)
@@ -210,10 +219,11 @@ static void SlotUpdate(CPlugIn *pl) {
     for (int i = 1; i < nd; i++) for (int j = i; j > 0 && deps[j - 1].plan > deps[j].plan; j--) { Dep t = deps[j]; deps[j] = deps[j - 1]; deps[j - 1] = t; }
     for (int i = 0; i < nd; i++) {
         Dep &d = deps[i]; if (d.plan == -999999) continue;
-        int t = SlotPlace(d.plan, false);
+        int t = SlotPlace(d.plan, false); if (NcOf(d.cs) >= 0) { CtotClear(d.cs); continue; }
         if (t - d.plan >= 5) CtotSet(d.cs, now + t);       // 5 min ou mais de atraso: leva CTOT
         else CtotClear(d.cs);
     }
     // 4) limpar CTOT de voos que ja nao existem
     for (int i = 0; i < 64; i++) if (g_ctot[i].used && !pl->FlightPlanSelect(g_ctot[i].cs).IsValid()) g_ctot[i].used = false;
+    CtotTell();
 }

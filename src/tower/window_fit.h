@@ -69,8 +69,8 @@
         }
         // 2) RWY Sequence: ao lado da lista e a mesma altura; se nao couber, com espaco para menos fitas, e so no fim mais pequena
         if (sOn) {
-            const int E = (aOn ? ux : tOn ? tx : R + 6) - 6; bool f = false; int k = 100, a = g_rowsA, b = g_rowsB; for (int ps = 0; ps < 2 && !f; ps++) { k = 100; a = g_rowsA; b = g_rowsB;   // primeiro perto do sitio dela, mesmo com menos linhas; so depois mais longe
-            for (;;) { const int w = SB_W * k / 100, H = (SB_T + 3 + (a + b) * SB_P + SB_R) * k / 100; const int ay = aOn ? uy : tOn ? ty : B - H; f = GwFind(w, H, E - w, ay, x, y) && (ps || (x > E - w ? x - E + w : E - w - x) + (y > ay ? y - ay : ay - y) <= 450); if (f) break; if (b > 6) b--; else if (a > 3) a--; else if (k > 80) k -= 5; else { x = E - w; y = B - H; break; } } }
+            const int E = (aOn ? ux : tOn ? tx : R + 6) - 6; bool f = false; int k = 100, a = 0, b = 0; for (int ps = 0; ps < 2 && !f; ps++) { k = 100; a = g_rowsA + 1; b = g_rowsB - 1;   // primeiro perto do sitio dela, mesmo com menos linhas; so depois mais longe
+            for (;;) { const int w = SB_W * k / 100, H = (SB_T + 3 + (a + b) * SB_P + SB_R) * k / 100; const int ay = aOn ? uy : tOn ? ty : B - H; f = GwFind(w, H, E - w, ay, x, y) && (ps || (x > E - w ? x - E + w : E - w - x) + (y > ay ? y - ay : ay - y) <= 450); if (f) break; if (b > 6) b--; else if (a > 4) a--; else if (b > 5) b--; else if (k > 80) k -= 5; else { x = E - w; y = B - H; break; } } }
             if (x < ra.left) x = ra.left; sx = x; sy = y; g_sqk = g_sqe = k; g_sqA = a; g_sqB = b; GwPut(x, y, SB_W * k / 100, (SB_T + 3 + (a + b) * SB_P + SB_R) * k / 100); SaveInt("LFR_S_x", sx); SaveInt("LFR_S_y", sy); SaveInt("LFR_S_qk", g_sqk); SaveInt("LFR_S_qa", g_sqA); SaveInt("LFR_S_qb", g_sqB);
         }
         if (slOn) { if (!GwFree(slx, sly, 306, 240) && GwFind(306, 240, slx, sly, x, y)) { slx = x; sly = y; SaveInt("LFR_SL_x", slx); SaveInt("LFR_SL_y", sly); } GwPut(slx, sly, 306, 240); }
@@ -80,7 +80,7 @@
             int k = ApH() * 100 / (apw > 0 ? apw : 1); if (k < 42) k = 42; if (k > 62) k = 62; bool f = false;
             for (int w = apw < 1000 ? apw : 1000; w >= 260 && !f; w -= 20) { f = GwFind(w, w * k / 100, ra.left + 3, B - w * k / 100, x, y, 10); if (f) { apS = apS * w / apw; apx = x; apy = y; apw = w; aph = w * k / 100; ApSave(); } }
         }
-        SaveInt("LFR_S_v", 7); sqFit = false; RequestRefresh();
+        SaveInt("LFR_S_v", 8); sqFit = false; RequestRefresh();
     }
     // ate onde pode ir a RWY Sequence sem tapar o que esta por baixo dela
     void SqScale() {

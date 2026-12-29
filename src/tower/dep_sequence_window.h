@@ -3,8 +3,7 @@
     int PkRows() { return g_pkR; }
     int PkH() { return Qk(SB_T) + 2 + g_pkR * Qk(SB_P) + 4; }
     bool PkIn(int x, int y) { return kOn && x >= kx && x < kx + SqW() && y >= ky && y < ky + PkH(); }
-    int PkLine() { const int c = PkClr() - pkOffs; return ky + Qk(SB_T) + 2 + (c < 0 ? 0 : c > g_pkR ? g_pkR : c) * Qk(SB_P); }          // onde acabam as que ja tem autorizacao
-    int PkRow(int y) { const int l = PkLine(), p = Qk(SB_P); return y < l ? pkOffs + (y - ky - Qk(SB_T) - 2 + p / 2) / p : (y - l - 3 + p / 2) / p + (PkClr() > pkOffs ? PkClr() : pkOffs); }
+    int PkRow(int y) { const int p = Qk(SB_P), r = (y - ky - Qk(SB_T) - 2 + p / 2) / p, n = g_npk - pkOffs; return pkOffs + (r < 0 ? 0 : r > n ? n : r); }
     void PkDrag(const char *cs, POINT Pt, bool rel) {                     // arrastar: na propria janela muda a ordem; em cima da RWY Sequence, faz push
         scpy(g_dragCs, cs, 12); g_dragX = Pt.x; g_dragY = Pt.y; g_dragScr = this; if (!rel) return; const int i = PkFind(cs); g_dragCs[0] = 0; g_dragScr = 0; if (i < 0) return; CPlugIn *pl = GetPlugIn();
         if (!(g_may & AR_PK)) {} else if (SqIn(Pt)) {
@@ -35,20 +34,19 @@
         const int k = (Area.right - kx) * 100 / SB_W; g_sqk = g_sqe = k < 70 ? 70 : k > 220 ? 220 : k; const int n = (Area.bottom - ky - Qk(SB_T) - 6 + Qk(SB_P) / 2) / Qk(SB_P); g_pkR = n < 3 ? 3 : n > 30 ? 30 : n; if (rel) { SaveInt("LFR_S_qk", g_sqk); SaveInt("LFR_K_n", g_pkR); PkApart(); } RefreshAllLfr();
     }
     void DrawPark(HDC dc) {
-        const COLORREF BRD = RGB(250, 250, 250); const int x = kx, y = ky, W = SqW(), H = PkH(), p = Qk(SB_P), nc = PkClr(); SetBkMode(dc, TRANSPARENT);
+        const COLORREF BRD = RGB(250, 250, 250); const int x = kx, y = ky, W = SqW(), H = PkH(), p = Qk(SB_P); SetBkMode(dc, TRANSPARENT);
         HFONT fT = Font(Qk(10), 400), fCs = Font(Qk(13), 700), fTx = Font(Qk(11), 400), fEw = Font(Qk(13), 700); HGDIOBJ old = SelectObject(dc, fT);
         Fill(dc, mkrect(x, y, x + W, y + H), RGB(170, 170, 170)); TitleBar(dc, x, y, W, "DEP Sequence", "LFR_K_TITLE", "LFR_K_CLOSE", BRD, RGB(65, 65, 65), Qk(SB_T));
         if (pkOffs > g_npk - g_pkR) pkOffs = g_npk - g_pkR; if (pkOffs < 0) pkOffs = 0; pkHid = g_npk - g_pkR - pkOffs; if (pkHid < 0) pkHid = 0; const bool dr = g_dragCs[0] && PkFind(g_dragCs) >= 0;
         for (int i = pkOffs, r = 0; i < g_npk && r < g_pkR; i++, r++) {
-            Strip s; const Park &k = g_pk[i]; scpy(s.cs, k.cs, 12); scpy(s.box, k.box, 4); scpy(s.stand, k.stand, 8); SeqRow(dc, s, x, y + Qk(SB_T) + 2 + r * p + (i >= nc ? 3 : 0), dr && ieq(k.cs, g_dragCs), fCs, fTx, fEw, true);
+            Strip s; const Park &k = g_pk[i]; scpy(s.cs, k.cs, 12); scpy(s.box, k.box, 4); scpy(s.stand, k.stand, 8); SeqRow(dc, s, x, y + Qk(SB_T) + 2 + r * p, dr && ieq(k.cs, g_dragCs), fCs, fTx, fEw, true);
         }
-        if (nc && nc < g_npk) { const int l = PkLine(); Fill(dc, mkrect(x + 1, l, x + W - 1, l + 2), RGB(60, 60, 64)); }                              // separa as que ja tem autorizacao das outras
         if (pkHid + pkOffs) { char t[8] = "+"; itos(pkHid + pkOffs, t + 1); SelectObject(dc, fT); const int w = TextW(dc, t), x1 = x + W - Qk(16) - w; Text(dc, x1, y + (Qk(SB_T) - Qk(10)) / 2, t, RGB(200, 30, 30)); AddScreenObject(14, "PKP:", mkrect(x1 - 4, y, x + W - Qk(14), y + Qk(SB_T)), false, "Click: next strips"); }
-        if (dr && PkIn(g_dragX, g_dragY)) { int k = PkRow(g_dragY); const int yy = k >= nc && g_dragY >= PkLine() ? PkLine() + 3 + (k - (nc > pkOffs ? nc : pkOffs)) * p - 1 : y + Qk(SB_T) + 2 + (k - pkOffs) * p - 1; Fill(dc, mkrect(x + 2, yy - 1, x + W - 2, yy + 1), RGB(255, 255, 255)); }   // onde a calha vai ficar
+        if (dr && PkIn(g_dragX, g_dragY)) { const int yy = y + Qk(SB_T) + 2 + (PkRow(g_dragY) - pkOffs) * p - 1; Fill(dc, mkrect(x + 2, yy - 1, x + W - 2, yy + 1), RGB(255, 255, 255)); }   // onde a calha vai ficar
         Frame(dc, mkrect(x, y, x + W, y + H), BRD); SqGrip(dc, x + W, y + H, "LFR_K_SIZE"); SelectObject(dc, old); DeleteObject(fT); DeleteObject(fCs); DeleteObject(fTx); DeleteObject(fEw);
     }
     bool PkClick(const char *id, POINT Pt, RECT Area, int Button) {
         if (id[0] != 'P' || id[1] != 'K' || !id[2] || id[3] != ':') return false; CPlugIn *pl = GetPlugIn(); const char *cs = id + 4; if (id[2] == 'P') { pkOffs = pkHid ? pkOffs + g_pkR : 0; RequestRefresh(); return true; }
-        if (id[2] == 'S' && Button == BUTTON_RIGHT) { if (g_may & AR_PK) { PkHide(cs); PkMark(); RefreshAllLfr(); } return true; } if (id[2] != 'S' && !(g_may & AR_PK)) return true; CFlightPlan f = pl->FlightPlanSelect(cs); if (!f.IsValid()) return true; pl->SetASELAircraft(f); RcPick(cs); const bool ts = GetModuleHandleA("TopSky.dll") != 0 && id[2] == 'A';
-        const int fn = id[2] == 'K' ? TAG_ITEM_FUNCTION_SET_CLEARED_FLAG : id[2] == 'D' ? TAG_ITEM_FUNCTION_ASSIGNED_SID : id[2] == 'R' ? TAG_ITEM_FUNCTION_ASSIGNED_RUNWAY : id[2] == 'A' ? (ts ? 62 : TAG_ITEM_FUNCTION_SQUAWK_POPUP) : 0; if (fn) StartTagFunction(cs, NULL, 0, "", ts ? "TopSky plugin" : NULL, fn, Pt, Area); return true;
+        if ((id[2] == 'S' || id[2] == 'F') && Button == BUTTON_RIGHT) { if (g_may & AR_PK) { PkHide(cs); PkMark(); RefreshAllLfr(); } return true; } if (id[2] == 'F') { SdOpen(cs, Pt, Area, false); return true; } if (id[2] != 'S' && !(g_may & AR_PK)) return true; if (id[2] == 'D') { SdOpen(cs, Pt, Area, true); return true; } CFlightPlan f = pl->FlightPlanSelect(cs); if (!f.IsValid()) return true; pl->SetASELAircraft(f); RcPick(cs); const bool ts = GetModuleHandleA("TopSky.dll") != 0 && id[2] == 'A';
+        const int fn = id[2] == 'K' ? TAG_ITEM_FUNCTION_SET_CLEARED_FLAG : id[2] == 'R' ? TAG_ITEM_FUNCTION_ASSIGNED_RUNWAY : id[2] == 'A' ? (ts ? 62 : TAG_ITEM_FUNCTION_SQUAWK_POPUP) : 0; if (fn) StartTagFunction(cs, NULL, 0, "", ts ? "TopSky plugin" : NULL, fn, Pt, Area); return true;
     }

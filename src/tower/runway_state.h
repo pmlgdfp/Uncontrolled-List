@@ -6,7 +6,7 @@
 static bool g_sqVL = false;                                               // botoes V e L nas chegadas (.LFRVL)
 static bool g_rwOcc = false, g_rwOn = true; static char g_rwWho[12] = ""; static DWORD g_rwT = 0;   // ocupada; avisos ligados; quem fez o aviso e desde quando
 struct RwR { char cs[12]; DWORD t; bool on, ok, mute; }; static RwR g_rwR[24];
-static int g_sqk = 100, g_sqe = 100, g_sqA = 5, g_sqB = 15;              // tamanho das fitas (%): o escolhido, e o que se usa agora; quantas cabem acima e abaixo da linha
+static int g_sqk = 100, g_sqe = 100, g_sqA = 6, g_sqB = 14;              // tamanho das fitas (%): o escolhido, e o que se usa agora; quantas cabem acima e abaixo da linha
 static int Qk(int v) { return (v * g_sqe + (v < 0 ? -50 : 50)) / 100; }
 // metros ao eixo da pista (d) e ao longo dela, para fora das pontas (o; 0 = entre elas)
 static void RwPos(const CPosition &a, double &d, double &o) {

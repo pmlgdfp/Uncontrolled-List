@@ -154,6 +154,7 @@ static void LfrSay(CPlugIn *pl, const char *h, const char *s, const char *m, boo
 #include "data/app_map.h"
 #include "setup/map_updates.h"
 #include "windows/weather.h"
+#include "tower/ctot_network.h"
 #include "core/shared_values.h"
 #include "routes/route.h"
 #include "core/window_positions.h"
@@ -228,6 +229,7 @@ static CLfrScreen *g_s2Scr = 0; static int g_lstMenu = -1; static void ScFnGo(in
 // ------------------------------------------------------------------ plugin
 static DWORD g_lastFnTick = 0; static int g_lastFnId = 0;
 #include "map/app_menus.h"
+#include "tower/sid_menu.h"
 static void HandleFn(CPlugIn *pl, int FunctionId, const char *sItemString, RECT Area) {
     if (FunctionId >= 7111 && FunctionId <= 7114) {   // stand de uma partida (Departure List, coluna STD)
         if (!g_depEditCs[0]) return;
@@ -280,6 +282,7 @@ static void HandleFn(CPlugIn *pl, int FunctionId, const char *sItemString, RECT 
         DWORD now = GetTickCount(); if (FunctionId == g_lastFnId && now - g_lastFnTick < 250) return;
         g_lastFnId = FunctionId; g_lastFnTick = now; ApFn(pl, FunctionId, sItemString, Area); return;
     }
+    if (FunctionId == 7220) { DWORD now = GetTickCount(); if (FunctionId == g_lastFnId && now - g_lastFnTick < 250) return; g_lastFnId = FunctionId; g_lastFnTick = now; SdFn(pl, sItemString); return; }   // SID de uma calha (tower/sid_menu.h)
     if (FunctionId < 7101 || FunctionId > 7105) return;
     DWORD now = GetTickCount();
     if (FunctionId == g_lastFnId && now - g_lastFnTick < 250) return;   // nao tratar duas vezes
@@ -291,10 +294,10 @@ static void HandleFn(CPlugIn *pl, int FunctionId, const char *sItemString, RECT 
     for (const char *p = sItemString ? sItemString : ""; *p && k < 7; p++) if (*p != ' ') v[k++] = upc(*p);
     v[k] = 0;
     if (FunctionId == 7101) scpy(st.box, v, 4);
-    else if (FunctionId == 7102 || FunctionId == 7103) { scpy(st.stand, v, 8); st.standManual = true; if (st.arr) { const Strip c = st; StandTell(pl, c.cs, v); } else if (DepStand *d = DepStandGet(st.cs, true)) { scpy(d->st, v, 8); d->man = v[0] != 0; } }   // escrita / escolhida a mao (v203: tambem para o Ground Radar)
+    else if (FunctionId == 7102 || FunctionId == 7103) { scpy(st.stand, v, 8); st.standManual = true; if (st.arr) { const Strip c = st; if (v[0]) { SetStandOf(c.cs, v); KvSet(KvCs('P', c.cs), v); } StandTell(pl, c.cs, v); } else if (DepStand *d = DepStandGet(st.cs, true)) { scpy(d->st, v, 8); d->man = v[0] != 0; } }   // escrita / escolhida a mao (v203: tambem para o Ground Radar)
     else if (FunctionId == 7104) {   // AUTO: a do Ground Radar ou, se ainda nao ha, a escolhida como o GR faz
         const char *a = st.arr ? AutoStand(pl, st.cs) : ""; if (!*a && st.arr) a = StandOf(st.cs); st.standManual = false; if (!st.arr) if (DepStand *d = DepStandGet(st.cs, false)) { d->man = false; d->st[0] = 0; }
-        scpy(st.stand, a, 8); if (st.arr) { const Strip c = st; StandTell(pl, c.cs, c.stand); }
+        scpy(st.stand, a, 8); if (st.arr) { const Strip c = st; if (c.stand[0]) { SetStandOf(c.cs, c.stand); KvSet(KvCs('P', c.cs), c.stand); } StandTell(pl, c.cs, c.stand); }
     }
     else if (FunctionId == 7105) { pl->OpenPopupEdit(Area, 7102, st.stand); g_lastFnId = 0; return; }
     SyMark(); RefreshAllLfr();
@@ -324,7 +327,7 @@ public:
         g_hook = SetWindowsHookExA(WH_MOUSE, LfrMouseProc, NULL, GetCurrentThreadId());   // roda do rato no radar de solo
         g_kHook = SetWindowsHookExA(WH_KEYBOARD, LfrKeyProc, NULL, GetCurrentThreadId());  // F11: ecra inteiro
         g_msgPl = this; if (!g_barT && (X(MX_KEY | MX_BAR) || M(MD_MSG))) g_barT = SetTimer(0, 0, 120, BarTimer); { int v = MA() ? 0 : 1; JanGet(false, "LFR_BAR", v); g_barOn = v == 0; v = 1; JanGet(false, "LFR_AUTO", v); g_auOn = v != 0; v = 1; JanGet(false, "LFR_SYNC", v); g_syOn = v != 0; v = 1; JanGet(false, "LFR_STCA", v); g_cfOn = v != 0; }
-        if (MA()) LfrSay(this, "Message", LFR_NAME, "Loaded (build 216). F11 = full screen. .LFRHELP = list of commands.", true, false, false, false, false); else LfrSay(this, "Message", LFR_NAME, "Loaded.", true, false, false, false, false);
+        if (MA()) LfrSay(this, "Message", LFR_NAME, "Loaded (build 223). F11 = full screen. .LFRHELP = list of commands.", true, false, false, false, false); else LfrSay(this, "Message", LFR_NAME, "Loaded.", true, false, false, false, false);
         if (MA()) LfrSay(this, "Message", LFR_NAME, hFont ? "Radar font loaded (applies to labels after EuroScope restart)" : "Radar font could not be loaded",
                            true, false, false, false, false);
         if (X(MX_TSF)) TsFonts(); if (MA() && g_std) { PrfHeal(this); SpStart(); PrfAll(this); SuStart(); } if (!MA() && M(MD_TMA)) SuStartT(); if (!MA() && X(MX_GND)) GfStart();
@@ -427,7 +430,7 @@ public:
         { int d = aOn ? 1 : 0; LoadInt("LFR_AR_on", d); aOn = (ground || !MA()) && d != 0 && M(MD_ARR); LoadInt("LFR_AR_x", arX); LoadInt("LFR_AR_y", arY); }
         { int a = g_rowsA, b = g_rowsB; LoadInt("LFR_S_ra", a); LoadInt("LFR_S_rb", b);
           if (a >= 1 && a <= 12) g_rowsA = a; if (b >= 2 && b <= 20) g_rowsB = b; }
-        if (ground) { int k = g_sk, v = 0; LoadInt("LFR_S_k", k); LoadInt("LFR_S_v", v); if (k >= 80 && k <= 220) g_sk = k; if (v < 3) g_sk = 100; k = g_sqk; LoadInt("LFR_S_qk", k); if (k >= 70 && k <= 220) g_sqk = k; k = g_sqA; LoadInt("LFR_S_qa", k); if (k >= 1 && k <= 12) g_sqA = k; k = g_sqB; LoadInt("LFR_S_qb", k); if (k >= 2 && k <= 20) g_sqB = k; sqFit = v < 7; }   // v159: o tamanho de antes da v152 (puxar o canto muda)
+        if (ground) { int k = g_sk, v = 0; LoadInt("LFR_S_k", k); LoadInt("LFR_S_v", v); if (k >= 80 && k <= 220) g_sk = k; if (v < 3) g_sk = 100; k = g_sqk; LoadInt("LFR_S_qk", k); if (k >= 70 && k <= 220) g_sqk = k; k = g_sqA; LoadInt("LFR_S_qa", k); if (k >= 1 && k <= 12) g_sqA = k; k = g_sqB; LoadInt("LFR_S_qb", k); if (k >= 2 && k <= 20) g_sqB = k; sqFit = v < 7; k = 0; LoadInt("LFR_S_qa", k); if (v == 7 && k && k < 6) { g_sqA = k + 1; if (g_sqB > 2) g_sqB--; SaveInt("LFR_S_qa", g_sqA); SaveInt("LFR_S_qb", g_sqB); SaveInt("LFR_S_v", 8); } }   // v159: o tamanho de antes da v152 (puxar o canto muda); v217: a vermelha desce uma calha, na mesma janela
         LoadInt("LFR_T_x", tx); LoadInt("LFR_T_y", ty); LoadInt("LFR_P_x", px); LoadInt("LFR_P_y", py);
         int m = g_scaleMax; LoadInt("LFR_T_mx2", m); if (m >= 30 && m <= 600) g_scaleMax = m;
         { int fn = g_finNm; LoadInt("LFR_FINAL", fn); if (fn >= 0 && fn <= 25) g_finNm = fn; }
@@ -576,9 +579,9 @@ public:
         }
         else if (ieq(sObjectId, "LFR_K_TITLE")) { kx = Area.left; ky = Area.top; pkTmp = false; if (Released) { SaveInt("LFR_K_x", kx); SaveInt("LFR_K_y", ky); } }
         else if (ieq(sObjectId, "LFR_K_SIZE")) { PkSize(Area, Released); return; }
-        else if (istarts(sObjectId, "PKS:")) PkDrag(sObjectId + 4, Pt, Released);
-        else if (istarts(sObjectId, "S:")) {        // arrastar uma fita
-            scpy(g_dragCs, sObjectId + 2, 12); g_dragX = Pt.x; g_dragY = Pt.y; g_dragScr = this;
+        else if (istarts(sObjectId, "PK") && sObjectId[2] != 'P' && sObjectId[2] && sObjectId[3] == ':') PkDrag(sObjectId + 4, Pt, Released);   // v223: qualquer sitio da calha serve para a arrastar, tambem os que abrem um menu (o EuroScope nao da clique quando se arrasta, nem arrasto quando so se clica)
+        else if (istarts(sObjectId, "S:") || istarts(sObjectId, "T:") || istarts(sObjectId, "SQD:") || istarts(sObjectId, "SQF:")) {        // arrastar uma fita
+            scpy(g_dragCs, sObjectId + (sObjectId[1] == 'Q' ? 4 : 2), 12); g_dragX = Pt.x; g_dragY = Pt.y; g_dragScr = this;
             if (Released) { SeqDrop(g_dragCs, Pt.y); g_dragCs[0] = 0; g_dragScr = 0; }
         }
         RequestRefresh();
@@ -610,7 +613,7 @@ public:
         else if (istarts(sObjectId, "W:") || istarts(sObjectId, "T:")) {   // caixa (E/W/L...) ou stand: escrever
             int sd, ix;
             if (sObjectId[0] == 'W' && (ix = PkFind(sObjectId + 2)) >= 0) { if (!(g_may & AR_PK)) {} else if (Button == BUTTON_RIGHT) { g_pk[ix].box[0] = 0; BoxEnd(); PkMark(); } else BoxStart(g_pk[ix].cs); }   // DEP Sequence
-            else if (SeqFind(sObjectId + 2, sd, ix) && SqEdit(sd)) {
+            else if (SeqFind(sObjectId + 2, sd, ix) && (SqEdit(sd) || (sObjectId[0] == 'T' && (sd ? g_below[ix] : g_above[ix]).arr))) {
                 Strip &st = sd ? g_below[ix] : g_above[ix];
                 if (Button == BUTTON_RIGHT && sObjectId[0] == 'W') { st.box[0] = 0; BoxEnd(); SyMark(); }
                 else if (sObjectId[0] == 'W') {
@@ -912,7 +915,7 @@ public:
         yy += 24; T(9, "FROM", HDR); T(70, "ALL", HDR); T(140, "ARR", HDR); yy += 21; UiSunk(dc, x + 3, yy, x + W - 5, yy + 4 * RH + 5); yy += 2;
         for (int i = 0; i < 4; i++, yy += RH) { int a = 0, b = 0; for (int j = i * SLOT_W; j < (i + 1) * SLOT_W; j++) { a += g_bT[j]; b += g_bA[j]; } const int ma = g_effT / 2, mb = g_effA / 2; hm(now + i * SLOT_W); T(9, t, TXT); k = itos(a, t); t[k++] = '/'; k += itos(ma, t + k); t[k] = 0; T(70, t, a >= ma ? YEL : TXT); k = itos(b, t); t[k++] = '/'; k += itos(mb, t + k); t[k] = 0; T(140, t, b >= mb ? YEL : TXT); }
         yy += 5; T(9, "C/S", HDR); T(92, "TTOT", HDR); T(148, "CTOT", HDR); T(204, "PUSH", HDR); yy += 22; UiSunk(dc, x + 3, yy, x + W - 5, yy + (nr ? nr : 1) * RH + 5); yy += 2; if (!nr) T(9, "-", TXT);
-        for (int i = 0; i < nr; i++, yy += RH) { const SlD &d = g_sl[i]; char c[6]; const bool ct = CtotText(d.cs, c); T(9, d.cs, TXT); hm(now + d.want); T(92, t, TXT); if (!ct) continue; T(148, c, YEL); const CtotRec *r = CtotFind(d.cs); hm(r->ctot - 15); k = 4; t[k++] = '-'; { const int m = ((r->ctot - 10) % 1440 + 1440) % 1440; two(m / 60); two(m % 60); } T(204, t, TXT); }
+        for (int i = 0; i < nr; i++, yy += RH) { const SlD &d = g_sl[i]; char c[6]; const bool ct = CtotText(d.cs, c); T(9, d.cs, TXT); hm(now + d.want); T(92, t, TXT); if (!ct) continue; T(148, c, YEL); const int cm = CtotMin(d.cs); hm(cm - 15); k = 4; t[k++] = '-'; { const int m = ((cm - 10) % 1440 + 1440) % 1440; two(m / 60); two(m % 60); } T(204, t, TXT); }
         SelectObject(dc, old); DeleteObject(fR);
     }
 
@@ -1323,6 +1326,7 @@ void CLfrPlugin::OnTimer(int Counter) {
     }
     { int ct = GetConnectionType(); g_netOn = ct == CONNECTION_TYPE_DIRECT || ct == CONNECTION_TYPE_VIA_PROXY; }
     if (g_rtDone) { g_rtDone = 0; RefreshAllLfr(); }
+    if (g_netOn && M(MD_SEQ | MD_SLOT | MD_DEP) && NcTick()) RefreshAllLfr();   // v220: CTOT da rede
     BoxTick(); if (X(MX_CSN)) AutoLink(this);                              // indicativo sempre: liga os alvos sem plano pelo indicativo
     if (all && Counter % 60 == 30) {                                // v186: ha uma versao mais nova na pasta
         static int told = LFR_VER; const int b = SelBest(); if (b > told) { told = b; char t[100]; int k = 0; for (const char *q = LFR_NAME; *q; q++) t[k++] = *q; t[k++] = ' '; k += itos(b, t + k); scpy(t + k, " is installed. Close and open EuroScope to use it.", 80); LfrSay(this, "Message", LFR_NAME, t, true, true, true, false, false); }

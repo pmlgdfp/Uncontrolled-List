@@ -10,8 +10,8 @@
 //   texto = acima da linha, de cima para baixo / abaixo / tiradas a mao. Fita = indicativo [=letras do quadrado] [#stand escolhida a mao] [! = partida acima da linha, chegada abaixo]
 // ======================================================================
 // g_syLv = a minha posicao, 1 a 7 (tower/strip_areas.h); 0 = nao tenho as listas abertas
-static char g_syTo[3] = ""; static bool g_syHi = false, g_pkPn = false; static char g_syLv = '0'; static DWORD g_syHiT = 0; static char g_pkPend[520] = "";
-static struct PkIt { char cs[12], bx[4]; bool hd; short ord; } g_pkIn[SQ_N]; static int g_nPkIn = 0; static DWORD g_pkInAt = 0;    // a DEP Sequence como estava da ultima vez que se mandou ou recebeu
+static char g_zBy[3] = ""; static DWORD g_zAt = 0; static char g_syTo[3] = ""; static bool g_syHi = false, g_pkPn = false; static char g_syLv = '0'; static DWORD g_syHiT = 0; static char g_pkPend[520] = "";
+static struct PkIt { char cs[12], bx[4]; bool hd; short mk, ms; } g_pkIn[SQ_N]; static int g_nPkIn = 0; static DWORD g_pkInAt = 0;    // a DEP Sequence como estava da ultima vez que se mandou ou recebeu
 static bool g_syTx = false, g_syPn = false; static char g_syMe[3] = "", g_syPend[520] = ""; static int g_syN = 0; static DWORD g_syRe = 0, g_syHave = 0; static bool g_syMine = false;
 static struct { char w[2], q, ty; int tot; unsigned got; char b[9][56]; DWORD t; } g_syIn;
 static const char SyA[37] = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
@@ -57,23 +57,28 @@ static bool SyHi(CPlugIn *pl, bool re) { static char m[1][72]; int j = SyHead(m[
 static bool PkAny() { for (int i = 0; i < g_npk; i++) if (g_pk[i].hand || g_pk[i].box[0]) return true; for (const auto &o : g_pkOff) if (o[0]) return true; return false; }
 static bool PkSend(CPlugIn *pl, const char *to = "") {
     static char o[520], m[9][72]; int k = 0, w = 0; for (int i = 0; i < g_npk; i++) {
-        Park &p = g_pk[i]; if (!p.hand && !p.box[0]) continue; if (k > SyMax()) break; if (k) o[k++] = ','; for (const char *q = p.cs; *q; q++) o[k++] = *q; if (p.box[0]) { o[k++] = '='; for (const char *q = p.box; *q; q++) o[k++] = *q; } if (p.hand) o[k++] = '!';
-        PkIt &t = g_pkIn[w]; scpy(t.cs, p.cs, 12); scpy(t.bx, p.box, 4); t.hd = p.hand; t.ord = p.ord = (short)w++; }
-    g_nPkIn = w; g_pkInAt = Nz(GetTickCount()); o[k++] = '/'; for (const auto &q : g_pkOff) if (q[0] && k <= SyMax() + 20) { if (o[k - 1] != '/') o[k++] = ','; for (const char *c = q; *c; c++) o[k++] = *c; } SyTail(o, k, to);
+        Park &p = g_pk[i]; if (!p.hand && !p.box[0]) continue; if (k > SyMax()) break; if (k) o[k++] = ','; for (const char *q = p.cs; *q; q++) o[k++] = *q; if (p.box[0]) { o[k++] = '='; for (const char *q = p.box; *q; q++) o[k++] = *q; } 
+        PkIt &t = g_pkIn[w++]; scpy(t.cs, p.cs, 12); scpy(t.bx, p.box, 4); t.hd = p.hand; t.mk = p.mk; t.ms = p.ms; }
+    g_nPkIn = w; g_pkInAt = Nz(GetTickCount()); o[k++] = '/'; for (const auto &q : g_pkOff) if (q[0] && k <= SyMax() + 20) { if (o[k - 1] != '/') o[k++] = ','; for (const char *c = q; *c; c++) o[k++] = *c; }
+    for (int i = 0; i < g_npk; i++) if (g_pk[i].hand && k <= SyMax() + 10) { const Park &p = g_pk[i]; if (o[k - 1] != '/') o[k++] = ','; const int v = p.mk + 1; o[k++] = '+'; o[k++] = SyA[v / 36 / 36 % 36]; o[k++] = SyA[v / 36 % 36]; o[k++] = SyA[v % 36]; o[k++] = SyA[(p.ms + 36) % 36]; for (const char *c = p.cs; *c; c++) o[k++] = *c; }   // as arrastadas: +<hora 3><antes ou depois 1><indicativo>
+    SyTail(o, k, to);
     if (!SyOut(pl, m, SyPack('D', o, k, m))) return false; g_syN++; return true;
 }
-static void PkLate(Park &p) { if (g_pkInAt && GetTickCount() - g_pkInAt < 1800000) for (int i = 0; i < g_nPkIn; i++) if (ieq(g_pkIn[i].cs, p.cs)) { scpy(p.box, g_pkIn[i].bx, 4); p.hand = g_pkIn[i].hd; p.ord = g_pkIn[i].ord; } }
+static void PkLate(Park &p) { if (g_pkInAt && GetTickCount() - g_pkInAt < 1800000) for (int i = 0; i < g_nPkIn; i++) if (ieq(g_pkIn[i].cs, p.cs)) { scpy(p.box, g_pkIn[i].bx, 4); p.hand = g_pkIn[i].hd; p.mk = g_pkIn[i].mk; p.ms = g_pkIn[i].ms; p.key = (short)PkRel(p.hand ? p.mk : p.eo); } }
 static bool SyEnd(const char *t, int &F) {                               // o fim do texto: o que quem mandou pode mexer, a posicao, para quem e. false = nao e para mim
     F = AR_ALL; if (!t[0]) return true; F = t[0] >= 'A' ? t[0] - 'A' + 10 : t[0] - '0'; if (!t[1] || !t[2]) return true; if ((t[2] == SyMe()[0] && t[3] == SyMe()[1]) || t[2] == '_') { F = AR_ALL; return true; } return false;
 }
 static void PkGot() {                                                    // ficar com o que chegou
     g_pkPn = false; static PkIt I[SQ_N]; static char H[32][12]; int n = 0, nh = 0, sec = 0; char tl[8] = "";
     for (const char *p = g_pkPend;;) {
-        PkIt t; t.cs[0] = t.bx[0] = 0; t.hd = false; int k = 0; bool b = false; for (; *p && *p != ',' && *p != '/'; p++) { const char c = *p; if (c == '=') { b = true; k = 0; } else if (c == '!') t.hd = true; else { char *d = b ? t.bx : t.cs; if (k < (b ? 3 : 11)) { d[k++] = c; d[k] = 0; } } }
-        if (t.cs[0]) { if (sec == 0) { if (n < SQ_N) { t.ord = (short)n; I[n++] = t; } } else if (sec == 1) { if (nh < 32) scpy(H[nh++], t.cs, 12); } else scpy(tl, t.cs, 8); } if (!*p) break; if (*p == '/') sec++; p++;
+        PkIt t; t.cs[0] = t.bx[0] = 0; t.hd = false; t.mk = t.ms = 0; int k = 0; bool b = false; if (sec == 1 && *p == '+') {               // arrastada
+            int v[4]; bool ok = true; for (int i = 0; i < 4; i++) { const char c = p[1 + i]; v[i] = c >= '0' && c <= '9' ? c - '0' : c >= 'A' && c <= 'Z' ? c - 'A' + 10 : -1; if (v[i] < 0) { ok = false; break; } } if (ok) p += 5;
+            for (; *p && *p != ',' && *p != '/'; p++) if (k < 11) { t.cs[k++] = *p; t.cs[k] = 0; } if (ok) { int q = 0; while (q < n && !ieq(I[q].cs, t.cs)) q++; if (q == n && n < SQ_N) { I[n] = t; n++; } if (q < n) { I[q].hd = true; I[q].mk = (short)(v[0] * 1296 + v[1] * 36 + v[2] - 1); I[q].ms = (short)(v[3] > 18 ? v[3] - 36 : v[3]); } } t.cs[0] = 0;
+        } else for (; *p && *p != ',' && *p != '/'; p++) { const char c = *p; if (c == '=') { b = true; k = 0; } else if (c != '!') { char *d = b ? t.bx : t.cs; if (k < (b ? 3 : 11)) { d[k++] = c; d[k] = 0; } } }
+        if (t.cs[0]) { if (sec == 0) { if (n < SQ_N) I[n++] = t; } else if (sec == 1) { if (nh < 32) scpy(H[nh++], t.cs, 12); } else scpy(tl, t.cs, 8); } if (!*p) break; if (*p == '/') sec++; p++;
     }
     int F; if (!SyEnd(tl, F) || !(F & AR_PK)) return; g_nPkIn = n; for (int i = 0; i < n; i++) g_pkIn[i] = I[i]; g_pkInAt = Nz(GetTickCount());
-    for (int i = 0; i < g_npk; i++) { Park &p = g_pk[i]; if (g_bxCs[0] && ieq(g_bxCs, p.cs)) continue; p.box[0] = 0; p.hand = false; PkLate(p); }
+    for (int i = 0; i < g_npk; i++) { Park &p = g_pk[i]; if (g_bxCs[0] && ieq(g_bxCs, p.cs)) continue; p.box[0] = 0; p.hand = false; p.key = (short)PkRel(p.eo); PkLate(p); }
     for (auto &o : g_pkOff) if (o[0]) { bool in = false; for (int i = 0; i < nh; i++) if (ieq(H[i], o)) in = true; if (!in) o[0] = 0; } for (int i = 0; i < nh; i++) PkHide(H[i]); PkSort(); RefreshAllLfr();
 }
 static bool SqFrom(CPlugIn *pl, const char *cs, bool arr) {              // uma fita que ha no outro e aqui nao: pode entrar?
@@ -132,7 +137,8 @@ static void SyApply(CPlugIn *pl) {                                      // ficar
 }
 // ---- v190: as outras mudancas (core/shared_values.h): "chave=valor;chave=valor;..." com _ em vez de espaco
 static void KvApply(const char *k, const char *v) {                    // chegou uma mudanca de outro controlador
-    if (!M(k[0] == 'C' ? MD_SLOT : k[0] == 'V' ? MD_RTE : k[0] == 'P' ? MD_SEQ | MD_ARR | MD_APPW | MD_DEP : k[0] == 'T' || k[0] == 'N' ? MD_APPS : MD_ATIS)) return;
+    if (!M(k[0] == 'H' ? MD_SEQ : k[0] == 'Z' ? MD_SEQ | MD_DEP | MD_SLOT : k[0] == 'C' ? MD_SLOT : k[0] == 'V' ? MD_RTE : k[0] == 'P' ? MD_SEQ | MD_ARR | MD_APPW | MD_DEP : k[0] == 'T' || k[0] == 'N' ? MD_APPS : MD_ATIS)) return;
+    if (k[0] == 'Z' && M(MD_SLOT) && g_zMe) return;                      // valem as minhas
     KvPut(k, v, false);
     if (k[0] == 'C' && !k[1]) { int a[3] = { -1, -1, -1 }, i = 0; for (const char *p = v; *p && i < 3; i++) { a[i] = stoi(p); while (*p && *p != '/') p++; if (*p) p++; } if (a[0] >= 0 && a[0] <= 60) g_capRate = a[0]; if (a[1] >= 1 && a[1] <= 60) g_capArr = a[1]; if (a[2] >= 0 && a[2] <= 2) g_bravoMode = a[2]; }
     else if (k[0] == 'V') { for (int i = g_nVc - 1; i >= 0; i--) if (ieq(g_vc[i].cs, k + 1)) VcDel(i); }
@@ -164,16 +170,18 @@ static void SyIn(CPlugIn *pl, const char *s) {                         // s = o 
     const int p = s[3] ? s[4] - '1' : -1, n = p >= 0 ? s[5] - '0' : 0; if (p < 0 || p > 8 || n < 1 || n > 9 || p >= n || s[6] != '/') return;
     if (g_syIn.ty != s[0] || g_syIn.w[0] != s[1] || g_syIn.w[1] != s[2] || g_syIn.q != s[3] || g_syIn.tot != n || now - g_syIn.t > 15000) { g_syIn.ty = s[0]; g_syIn.w[0] = s[1]; g_syIn.w[1] = s[2]; g_syIn.q = s[3]; g_syIn.tot = n; g_syIn.got = 0; }
     g_syIn.t = now; scpy(g_syIn.b[p], s + 7, 56); g_syIn.got |= 1u << p; if (g_syIn.got != (1u << n) - 1) return;
-    if (s[0] == 'K') { static char z[520]; int k = 0; for (int i = 0; i < n; i++) for (const char *q = g_syIn.b[i]; *q && k < 518; q++) z[k++] = *q; z[k] = 0; g_syIn.got = 0; KvTake(z); return; }
+    if (s[0] == 'K') { static char z[520]; int k = 0; for (int i = 0; i < n; i++) for (const char *q = g_syIn.b[i]; *q && k < 518; q++) z[k++] = *q; z[k] = 0; g_syIn.got = 0; if (M(MD_SLOT) && ((z[0] == 'Z') || NcFind(z, z + slen(z), ";Z"))) { const int a = s[1] * 256 + s[2], b = SyMe()[0] * 256 + SyMe()[1]; if (a < b) { g_zMe = false; g_zBy[0] = s[1]; g_zBy[1] = s[2]; g_zAt = Nz(now); } } KvTake(z); return; }   // dois a calcular slots: manda o que tem as letras mais baixas
     if (s[0] == 'D') { int k = 0; for (int i = 0; i < n; i++) for (const char *q = g_syIn.b[i]; *q && k < 518; q++) g_pkPend[k++] = *q; g_pkPend[k] = 0; g_syIn.got = 0; g_pkPn = true; if (!g_dragCs[0]) PkGot(); return; }
     int k = 0; for (int i = 0; i < n; i++) for (const char *q = g_syIn.b[i]; *q && k < 518; q++) g_syPend[k++] = *q; g_syPend[k] = 0; { int c = 0; const char *q = g_syPend; for (; *q && c < 3; q++) if (*q == '/') c++; if (c == 3 && q[0] && q[1] > '0') SyMeet(s + 1, q[1] - '0'); } g_syIn.got = 0; g_syPn = true; g_syRe = 0; if (!g_dragCs[0]) SyApply(pl);
 }
 static void SyTick(CPlugIn *pl) {                                       // 1 vez por segundo
-    SqRole(pl); static DWORD hiAt = 0, opAt = 0; static bool told = false;
+    if (!g_zMe && GetTickCount() - g_zAt > 600000) { bool on = false; for (const SyPeer &p : g_syP) if (p.id[0] == g_zBy[0] && p.id[1] == g_zBy[1]) on = true; if (!on) g_zMe = true; }     // o outro desligou-se
+    SqRole(pl); SdTick(pl); static DWORD hiAt = 0, opAt = 0; static bool told = false;
     static DWORD since = 0, askAt = 0; static int ask = 0; static char ap[5] = ""; if (!ieq(ap, g_apt)) { if (ap[0]) { for (int i = 0; i < KV_N; i++) g_kv[i].k[0] = 0; g_kvAt = g_syHave = 0; g_syMine = false; since = g_syAt = g_syRe = 0; ask = 0; g_syPn = g_pkPn = g_syHi = told = false; g_pkAt = 0; g_nPkIn = 0; for (auto &p : g_syP) p.id[0] = 0; } scpy(ap, g_apt, 5); }   // mudou de aeroporto: o que havia era do outro
     CController me = pl->ControllerMyself(); const DWORD now = GetTickCount(); const int ct = pl->GetConnectionType();
     if (!g_syOn || ct == CONNECTION_TYPE_NO || ct == CONNECTION_TYPE_PLAYBACK || !me.IsValid() || !me.IsController()) { since = g_syAt = g_syRe = g_syHiT = g_pkAt = 0; ask = 0; g_syPn = g_pkPn = g_syHi = told = false; for (auto &p : g_syP) p.id[0] = 0; return; } if (!since) since = Nz(now);
-    { for (int i = 0; i < 24; i++) if (g_screens[i] && (g_screens[i]->sOn || g_screens[i]->kOn)) opAt = Nz(now); const char l = M(MD_SEQ) && opAt && now - opAt < 20000 ? (char)('0' + SqLvl(me.GetCallsign())) : '0'; if (l != g_syLv) { g_syLv = l; g_syHi = false; } if (l == '0' && !told) g_syHi = true; }   // so conto para os outros com as listas abertas if (g_pkPn && !g_dragCs[0]) PkGot();
+    { for (int i = 0; i < 24; i++) if (g_screens[i] && (g_screens[i]->sOn || g_screens[i]->kOn)) opAt = Nz(now); const char l = M(MD_SEQ) && opAt && now - opAt < 20000 ? (char)('0' + SqLvl(me.GetCallsign())) : '0'; if (l != g_syLv) { g_syLv = l; g_syHi = false; } if (l == '0' && !told) g_syHi = true; }   // so conto para os outros com as listas abertas
+    if (g_pkPn && !g_dragCs[0]) PkGot();                                  // chegou enquanto se arrastava uma calha
     if (g_syPn && !g_dragCs[0]) SyApply(pl);
     if (ask < 4 && now - since > 12000 && now - askAt > 5000) { askAt = now; static char m[1][72]; int j = SyHead(m[0], 'R'); m[0][j++] = SyMe()[0]; m[0][j++] = SyMe()[1]; m[0][j++] = g_syLv; m[0][j] = 0; if (g_syAt || g_syHave) ask = 4; else if (SyOut(pl, m, 1)) { ask = 4; g_syHi = true; told = g_syLv != '0'; } else ask++; }   // acabei de entrar: peco a lista (se ainda nao a tenho)
     if (!g_syHi && now - since > 12000 && now - hiAt > 10000) { hiAt = now; g_syHi = SyHi(pl, false); if (g_syHi) told = g_syLv != '0'; } if (g_syHiT && (int)(now - g_syHiT) >= 0) g_syHiT = SyHi(pl, true) ? 0 : Nz(now + 5000);   // digo que tenho o plugin

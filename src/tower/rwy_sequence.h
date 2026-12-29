@@ -44,21 +44,28 @@
         char t[16]; scpy(t, ok ? fd.GetAircraftFPType() : "", 9); int k = slen(t); const char w = ok ? fd.GetAircraftWtc() : 0; if (w && k < 12) { t[k++] = '/'; t[k++] = w; t[k] = 0; } Text(dc, px, l2, t, INK);
         // 2: destino (partida) ou origem (chegada), stand
         const int c2 = px + Qk(70); SqDash(dc, c2 - 2, b1, b2); Text(dc, c2 + 1, l1, ok ? (s.arr ? fd.GetOrigin() : fd.GetDestination()) : "", INK); Text(dc, c2 + 1, l2, s.stand, INK);
-        char id[20] = "T:"; scpy(id + 2, s.cs, 12); if (!pk && SqEdit(side)) AddScreenObject(12, id, mkrect(c2, l2, c2 + Qk(34), l2 + Qk(11)), false, "Click: stand (AUTO / choose)");
+        char id[20] = "T:"; scpy(id + 2, s.cs, 12); const bool es = !pk && (s.arr || SqEdit(side)), ds = !pk && !s.arr && SqEdit(side); if (es) AddScreenObject(12, id, mkrect(c2 - 2, l2, c2 + Qk(36) - 2, y + h), SqGrab(side), "Click: stand (AUTO / choose)");
         // 3: SID ou STAR, pista
-        const int c3 = c2 + Qk(36); SqDash(dc, c3 - 2, b1, b2); scpy(t, ok ? ProcName(s.arr ? fd.GetStarName() : fd.GetSidName()) : "", 8); Text(dc, c3 + 1, l1, t, INK);
+        const int c3 = c2 + Qk(36); SqDash(dc, c3 - 2, b1, b2); scpy(t, !ok ? "" : !s.arr && SdOn(s.cs) ? "RWY HDG" : ProcName(s.arr ? fd.GetStarName() : fd.GetSidName()), 8); Text(dc, c3 + 1, l1, t, INK);
         scpy(t, "RWY ", 6); scpy(t + 4, ok ? (s.arr ? fd.GetArrivalRwy() : fd.GetDepartureRwy()) : "", 4); if (t[4]) Text(dc, c3 + 1, l2, t, INK);
         // 4: nivel (RFL na partida, CFL na chegada; 1 e 2 querem dizer autorizado a aproximacao), squawk
         const int c4 = c3 + Qk(54); SqDash(dc, c4 - 2, b1, b2); t[0] = 0; const int alt = ok ? (s.arr ? ad.GetClearedAltitude() : fd.GetFinalAltitude()) : 0;
         if (alt > 2) { const int f = (alt + 50) / 100; t[0] = (char)('0' + f / 100 % 10); t[1] = (char)('0' + f / 10 % 10); t[2] = (char)('0' + f % 10); t[3] = 0; } Text(dc, c4 + 1, l1, t, INK); Text(dc, c4 + 1, l2, ok ? ad.GetSquawk() : "", INK);
-        // 5: EOBT (partida) ou ETA (chegada)
-        const int c5 = c4 + Qk(33); SqDash(dc, c5 - 2, b1, b2); if (ok && !s.arr) Text(dc, c5 + 1, l1, fd.GetEstimatedDepartureTime(), INK); else if (ok && ArrEta(s.cs, t)) Text(dc, c5 + 1, l1, t, INK);
-        const int rr = x + W - Qk(22); id[0] = 'S'; const bool mine = pk ? (g_may & AR_PK) != 0 : SqGrab(side); const char *tip = SqTip(side);
+        // 5: EOBT (partida) ou ETA (chegada). v221: com CTOT, aparece ele em vez do EOBT, com a cor da hora (CtotHue, tower/slots.h)
+        const int c5 = c4 + Qk(33), rr = x + W - Qk(22); SqDash(dc, c5 - 2, b1, b2); char ct[8] = "C"; const bool hc = ok && !s.arr && CtotText(s.cs, ct + 1);
+        if (hc) {
+            static const COLORREF F[4] = { 0, RGB(60, 214, 74), RGB(255, 206, 40), RGB(226, 64, 48) }, B[4] = { 0, RGB(20, 120, 40), RGB(150, 104, 0), RGB(120, 20, 10) }; const int u = CtotHue(s.cs, pk);
+            const RECT k = mkrect(c5 + 1, y + 1, rr - 1, l2 + 1); Fill(dc, k, F[u]); Frame(dc, k, B[u]); HFONT fK = Font(Qk(10), 700); SelectObject(dc, fK); Text(dc, (k.left + k.right - TextW(dc, ct) + 1) / 2, k.top + (k.bottom - k.top - Qk(10)) / 2, ct, u == 3 ? RGB(255, 255, 255) : RGB(0, 0, 0)); SelectObject(dc, fTx); DeleteObject(fK);
+        } else if (ok && !s.arr) Text(dc, c5 + 1, l1, fd.GetEstimatedDepartureTime(), INK); else if (ok && ArrEta(s.cs, t)) Text(dc, c5 + 1, l1, t, INK);
+        static char tc[120]; if (hc) { scpy(tc, "CTOT, take-off time.  EOBT ", 40); scpy(tc + slen(tc), fd.GetEstimatedDepartureTime(), 6); scpy(tc + slen(tc), pk ? "  |  Yellow: too early to push  |  Green: push now  |  Red: running out" : "  |  Yellow: too early  |  Green: on time  |  Red: running out", 80); }
+         static char tr[130]; scpy(tr, "Click: flight plan  |  ", 40); if (ok) { const char *q = fd.GetRoute(); const int j = slen(tr); scpy(tr + j, q ? q : "", 100); if (q && slen(q) > 99) scpy(tr + j + 96, "...", 4); }   // o plano de voo e a rota
+        id[0] = 'S'; const bool mine = pk ? (g_may & AR_PK) != 0 : SqGrab(side); const char *tip = SqTip(side);
         if (pk) {                                                         // SID, pista, squawk e CLR: clicar abre o mesmo menu da Departure List
             const RECT k = mkrect(c5 + 1, l2 + 1, rr - 1, y + h - 1); const bool on = ok && fp.GetClearenceFlag(); Fill(dc, k, on ? RGB(60, 214, 74) : RGB(220, 220, 212)); Frame(dc, k, on ? RGB(20, 120, 40) : RGB(110, 110, 110)); HFONT fK = Font(Qk(10), 700); SelectObject(dc, fK); Text(dc, (k.left + k.right - TextW(dc, "CLR") + 1) / 2, k.top + (k.bottom - k.top - Qk(10)) / 2, "CLR", on ? RGB(0, 0, 0) : RGB(70, 70, 70)); SelectObject(dc, fTx); DeleteObject(fK);
-            scpy(id, "PKS:", 6); scpy(id + 4, s.cs, 12); tip = mine ? "Drag: move, or drop on RWY Sequence = push  |  Right-click: remove" : SqTip(1); AddScreenObject(10, id, mkrect(x + 2, y, c3 - 2, y + h), mine, tip); AddScreenObject(10, id, mkrect(c4 - 2, y, rr, l2), mine, tip);
-            const auto cell = [&](char k, int a, int t, int b, int e, const char *n) { id[2] = k; AddScreenObject(14, id, mkrect(a, t, b, e), false, mine ? n : tip); }; cell('D', c3 - 2, y, c4 - 2, l2, "Click: SID"); cell('R', c3 - 2, l2, c4 - 2, y + h, "Click: runway"); cell('A', c4 - 2, l2, c5 - 2, y + h, "Click: squawk"); cell('K', c5 - 2, l2, rr, y + h, "Click: clearance given");
-        } else { AddScreenObject(10, id, mkrect(x + 2, y, c2 - 2, y + h), mine, tip); AddScreenObject(10, id, mkrect(c3 - 2, y, rr, y + h), mine, tip); AddScreenObject(10, id, mkrect(c2 - 2, y, c3 - 2, SqEdit(side) ? l2 : y + h), mine, tip); }
+            scpy(id, "PKS:", 6); scpy(id + 4, s.cs, 12); tip = mine ? "Drag: move, or drop on RWY Sequence = push  |  Right-click: remove" : SqTip(1); AddScreenObject(10, id, mkrect(x + 2, y, c2 - 2, l2), mine, tip); AddScreenObject(10, id, mkrect(c2 - 2, l2, c3 - 2, y + h), mine, tip); AddScreenObject(10, id, mkrect(c4 - 2, y, hc ? c5 - 2 : rr, l2), mine, tip); if (hc) AddScreenObject(10, id, mkrect(c5 - 2, y, rr, l2), mine, tc);
+            const auto cell = [&](char k, int a, int t, int b, int e, const char *n) { id[2] = k; AddScreenObject(14, id, mkrect(a, t, b, e), mine, mine ? n : tip); }; cell('D', c3 - 2, y, c4 - 2, l2, "Click: SID, RWY HDG or edit route"); id[2] = 'F'; AddScreenObject(14, id, mkrect(x + 2, l2, c2 - 2, y + h), mine, tr); AddScreenObject(14, id, mkrect(c2 - 2, y, c3 - 2, l2), mine, tr); cell('R', c3 - 2, l2, c4 - 2, y + h, "Click: runway"); cell('A', c4 - 2, l2, c5 - 2, y + h, "Click: squawk"); cell('K', c5 - 2, l2, rr, y + h, "Click: clearance given");
+        } else { AddScreenObject(10, id, mkrect(x + 2, y, c2 - 2, l2), mine, tip); AddScreenObject(10, id, mkrect(c3 - 2, ds ? l2 : y, ds ? c4 - 2 : hc ? c5 - 2 : rr, y + h), mine, tip); if (ds) AddScreenObject(10, id, mkrect(c4 - 2, y, hc ? c5 - 2 : rr, y + h), mine, tip); if (hc) AddScreenObject(10, id, mkrect(c5 - 2, y, rr, y + h), mine, tc); if (!es) AddScreenObject(10, id, mkrect(c2 - 2, l2, c3 - 2, y + h), mine, tip);
+            scpy(id, "SQF:", 6); scpy(id + 4, s.cs, 12); AddScreenObject(14, id, mkrect(x + 2, l2, c2 - 2, y + h), mine, tr); AddScreenObject(14, id, mkrect(c2 - 2, y, c3 - 2, l2), mine, tr); if (ds) { id[2] = 'D'; AddScreenObject(14, id, mkrect(c3 - 2, y, c4 - 2, l2), mine, "Click: SID, RWY HDG or edit route"); } }
         if (s.arr && !pk && g_sqVL) {                                     // chegada: V (visual) e L (autorizada a aterrar), com .LFRVL
             HFONT fK = Font(Qk(10), 700); SelectObject(dc, fK); for (int i = 0; i < 2; i++) { const RECT k = mkrect(c5 + Qk(i ? 20 : 1), l2 + 1, c5 + Qk(i ? 37 : 18), y + h - 1); const bool on = i ? SqLnd(s) : (s.fl & 1) || (ok && ad.GetClearedAltitude() == 2); const char *n = i ? "L" : "V"; Fill(dc, k, on ? RGB(60, 214, 74) : RGB(220, 220, 212)); Frame(dc, k, on ? RGB(20, 120, 40) : RGB(110, 110, 110)); Text(dc, (k.left + k.right - TextW(dc, n) + 1) / 2, k.top + (k.bottom - k.top - Qk(10)) / 2, n, on ? RGB(0, 0, 0) : RGB(70, 70, 70));
                 scpy(id, i ? "SQL:" : "SQV:", 6); scpy(id + 4, s.cs, 12); AddScreenObject(14, id, mkrect(c5 + (i ? Qk(19) : -2), l2, i ? rr : c5 + Qk(19), y + h), false, i ? "Cleared to land" : "Visual approach"); } SelectObject(dc, fTx); DeleteObject(fK);
@@ -87,8 +94,15 @@
         }
         Frame(dc, mkrect(x, y, x + W, y + H), BRD); SqGrip(dc, x + W, y + H, "LFR_S_SIZE"); SelectObject(dc, old); DeleteObject(fT); DeleteObject(fCs); DeleteObject(fTx); DeleteObject(fEw);
     }
-    bool SqClick(const char *id, POINT, RECT, int) {
+    void SdOpen(const char *cs, POINT Pt, RECT Area, bool sid) {           // SID (lista) ou destino (plano de voo) de uma calha
+        CPlugIn *pl = GetPlugIn(); CFlightPlan f = pl->FlightPlanSelect(cs); if (!f.IsValid()) return; pl->SetASELAircraft(f); RcPick(cs); scpy(g_apCs, cs, 12); g_apScr = this; g_apPt = Pt; if (sid) SdMenu(pl, Area, cs); else ApFpl();
+    }
+    void SqKill(const char *cs) {                                         // tirar a fita
+        int sd, ix; if (!SeqFind(cs, sd, ix) || !SqEdit(sd)) return; char c[12]; scpy(c, cs, 12); CFlightPlan f = GetPlugIn()->FlightPlanSelect(c); SeqTake(sd, ix); DoDismiss(c, f.IsValid() ? f.GetGroundState() : "", true); SyMark();
+    }
+    bool SqClick(const char *id, POINT Pt, RECT Area, int Button) {
         if (id[0] != 'S' || id[1] != 'Q' || !id[2] || id[3] != ':') return false; int sd, ix;
+        if (id[2] == 'D' || id[2] == 'F') { if (Button == BUTTON_RIGHT) SqKill(id + 4); else SdOpen(id + 4, Pt, Area, id[2] == 'D'); return true; }
         if (id[2] == 'P') { sqOff = sqHid ? sqOff + SqFits() : 0; RequestRefresh(); }                       // "+4": mostra as seguintes; no fim, volta ao principio
         else if (SeqFind(id + 4, sd, ix) && SqEdit(sd)) { Strip &s = sd ? g_below[ix] : g_above[ix]; if (id[2] == 'V') s.fl ^= 1; else if (SqLnd(s)) { s.fl &= ~2; if (s.box[0] == 'L') s.box[0] = 0; } else s.fl |= 2; SyMark(); RefreshSeqScreens(); }
         return true;

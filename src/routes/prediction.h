@@ -36,7 +36,7 @@ static const char *DtPt(const char *cs) { const DtS *d = DtFind(cs, false); retu
 static bool DtGone(const char *cs, const char *dn) { const DtS *d = DtFind(cs, false); return d && d->gone && scmp(d->dn, dn) == 0; }
 static VecSt *VcSync(CFlightPlan &fp, CRadarTarget &rt) {              // vetor em curso deste voo (0 = sem proa)
     const char *cs = fp.GetCallsign(); int i = 0; while (i < g_nVc && scmp(g_vc[i].cs, cs) != 0) i++; const int h = fp.GetControllerAssignedData().GetAssignedHeading();
-    if (h <= 0 || (VcDir(cs) && fp.GetControllerAssignedData().GetDirectToPointName()[0])) { if (i < g_nVc) VcDel(i); return 0; } if (!rt.IsValid() || !rt.GetPosition().IsValid()) return 0;
+    if (h <= 0 || (SdOn(cs) && (!rt.IsValid() || !rt.GetPosition().IsValid() || rt.GetPosition().GetReportedGS() < 60)) || (VcDir(cs) && fp.GetControllerAssignedData().GetDirectToPointName()[0])) { if (i < g_nVc) VcDel(i); return 0; } if (!rt.IsValid() || !rt.GetPosition().IsValid()) return 0;
     const CPosition a = rt.GetPosition().GetPosition(); int gs = rt.GetPosition().GetReportedGS(); if (gs < 90) gs = 90; const double tr = VcTrue(a, h);
     const bool ck = g_vcAt && GetTickCount() - g_vcAt < 4000 && scmp(g_vcCs, cs) == 0; if (i < g_nVc && (g_vc[i].h != h || ck)) { VcDel(i); i = g_nVc; }
     if (i >= g_nVc) {                                                    // proa nova
